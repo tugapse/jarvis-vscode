@@ -1,0 +1,88 @@
+{
+  "name": "jarvis-vscode",
+  "displayName": "Jarvis",
+  "description": "Chat with your Jarvis Brain Server from VS Code.",
+  "version": "0.1.1",
+  "publisher": "tugapse",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tugapse/jarvis-vscode.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["AI", "Chat", "Programming Languages"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "jarvis",
+          "title": "Jarvis",
+          "icon": "media/jarvis.svg"
+        }
+      ]
+    },
+    "views": {
+      "jarvis": [
+        {
+          "type": "webview",
+          "id": "jarvis.chatView",
+          "name": "Chat"
+        }
+      ]
+    },
+    "commands": [
+      { "command": "jarvis.openChat", "title": "Open Chat", "category": "Jarvis" },
+      { "command": "jarvis.newChat", "title": "New Chat", "category": "Jarvis", "icon": "$(add)" },
+      { "command": "jarvis.explainSelection", "title": "Jarvis: Explain Selection" },
+      { "command": "jarvis.askSelection", "title": "Ask Jarvis…" },
+      { "command": "jarvis.checkServer", "title": "Check Server Connection", "category": "Jarvis" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "jarvis.explainSelection", "when": "editorHasSelection", "group": "jarvis@1" },
+        { "command": "jarvis.askSelection", "when": "editorHasSelection", "group": "jarvis@2" }
+      ],
+      "view/title": [
+        { "command": "jarvis.newChat", "when": "view == jarvis.chatView", "group": "navigation" }
+      ]
+    },
+    "configuration": {
+      "title": "Jarvis",
+      "properties": {
+        "jarvis.serverUrl": {
+          "type": "string",
+          "default": "http://localhost:9999",
+          "description": "Base URL of the Jarvis Brain Server (ai server)."
+        },
+        "jarvis.model": {
+          "type": "string",
+          "default": "",
+          "description": "Model config to use (empty = the model the server has loaded)."
+        },
+        "jarvis.healthIntervalSeconds": {
+          "type": "number",
+          "default": 30,
+          "minimum": 5,
+          "description": "How often the status bar checks the server."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "package": "npm run typecheck && node esbuild.mjs --production && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "20.17.6",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "3.2.1",
+    "esbuild": "0.25.0",
+    "typescript": "5.9.2"
+  }
+}

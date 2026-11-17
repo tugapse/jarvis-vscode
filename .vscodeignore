@@ -1,0 +1,8 @@
+src/**
+node_modules/**
+out/**
+.vscode/**
+**/*.map
+esbuild.mjs
+tsconfig.json
+CLAUDE.md
