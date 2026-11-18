@@ -11,10 +11,10 @@
   const stopBtn = $("stop");
   const modelSel = $("model");
   const statusDot = $("status");
-  const includeContext = $("includeContext");
+  const contextMode = $("contextMode");
 
   const saved = vscode.getState() || {};
-  includeContext.checked = !!saved.includeContext;
+  contextMode.value = saved.contextMode || "none";
 
   /** @type {HTMLElement | null} */ let current = null;
   let currentText = "";
@@ -38,21 +38,56 @@
     return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[Number(i)])}</code>`);
   }
 
-  function markdown(/** @type {string} */ src) {
+  /** SEARCH lines red, REPLACE lines green, markers dimmed; the text stays exactly the same. */
+  function patchHtml(/** @type {string[]} */ body) {
+    let part = "";
+    return body
+      .map((l) => {
+        if (/^\s*<{5,9}\s*SEARCH\s*$/.test(l)) part = "del";
+        else if (/^\s*={5,9}\s*$/.test(l)) part = "add";
+        else if (/^\s*>{5,9}\s*REPLACE\s*$/.test(l)) part = "";
+        else return `<span class="${part}">${esc(l)}</span>`;
+        return `<span class="marker">${esc(l)}</span>`;
+      })
+      .join("\n");
+  }
+
+  function markdown(/** @type {string} */ src, final = false) {
     const out = [];
+    let block = 0;
     const lines = src.split("\n");
     let i = 0;
     while (i < lines.length) {
       const line = lines[i];
-      const fence = line.match(/^(`{3,})\s*([\w+#.-]*)\s*$/);
+      const fence = line.match(/^(`{3,})\s*(.*?)\s*$/);
       if (fence) {
         const body = [];
+        let info = fence[2];
+        // No path in the fence: take it from a "File: path" line just above the block, if any.
+        if (!/[\/\\]|\.\w+(:\d+(-\d+)?)?$/.test(info)) {
+          let k = i - 1;
+          while (k >= 0 && !lines[k].trim()) k--;
+          const prev = k >= 0 ? lines[k].trim() : "";
+          const m = prev.match(/^\W*file\W*:?\s*\W*([\w./\\-]+\.\w+(?::\d+(?:-\d+)?)?)/i);
+          if (m) info = `${info.split(/\s+/)[0] || ""} ${m[1]}`.trim();
+        }
         i++;
-        while (i < lines.length && !lines[i].startsWith(fence[1])) body.push(lines[i++]);
+        while (i < lines.length && !/^`{3,}\s*$/.test(lines[i])) body.push(lines[i++]);
         i++; // closing fence (or end of a still-streaming block)
+        if (/^tools?$/i.test(info)) {
+          const calls = body.filter((l) => l.trim()).map((l) => `<div>🔧 ${esc(l.trim())}</div>`).join("");
+          out.push(`<div class="tool-call">${calls || "🔧 …"}</div>`);
+          continue;
+        }
+        const isPatch = body.some((l) => /^\s*<{5,9}\s*SEARCH\s*$/.test(l));
+        const actions = final
+          ? `<button class="apply" title="Show a diff and apply to the file">Apply</button>` +
+            `<button class="insert" title="Insert at the cursor / replace the selection">Insert</button>`
+          : "";
         out.push(
-          `<div class="code"><div class="code-head"><span>${esc(fence[2] || "text")}</span>` +
-            `<button class="copy" title="Copy">Copy</button></div><pre><code>${esc(body.join("\n"))}</code></pre></div>`,
+          `<div class="code" data-block="${block++}" data-info="${esc(info)}"><div class="code-head">` +
+            `<span class="label">${esc(info || "text")}</span><span class="btns">${actions}` +
+            `<button class="copy" title="Copy">Copy</button></span></div><pre><code>${isPatch ? patchHtml(body) : esc(body.join("\n"))}</code></pre></div>`,
         );
         continue;
       }
@@ -106,10 +141,10 @@
     stopBtn.hidden = !value;
   }
 
-  function renderCurrent() {
+  function renderCurrent(final = false) {
     renderPending = false;
     if (!current) return;
-    current.innerHTML = currentText ? markdown(currentText) : '<span class="typing">Thinking…</span>';
+    current.innerHTML = currentText ? markdown(currentText, final) : '<span class="typing">Thinking…</span>';
     scroll();
   }
 
@@ -117,7 +152,7 @@
     const text = input.value.trim();
     if (!text || busy) return;
     input.value = "";
-    vscode.postMessage({ type: "send", text, includeContext: includeContext.checked });
+    vscode.postMessage({ type: "send", text, contextMode: contextMode.value });
   }
 
   // ---------- events ----------
@@ -130,18 +165,30 @@
       send();
     }
   });
-  includeContext.addEventListener("change", () =>
-    vscode.setState({ ...(vscode.getState() || {}), includeContext: includeContext.checked }),
+  contextMode.addEventListener("change", () =>
+    vscode.setState({ ...(vscode.getState() || {}), contextMode: contextMode.value }),
   );
   modelSel.addEventListener("change", () => vscode.postMessage({ type: "setModel", model: modelSel.value }));
   messages.addEventListener("click", (/** @type {MouseEvent} */ e) => {
-    const btn = /** @type {HTMLElement} */ (e.target).closest(".copy");
-    if (!btn) return;
-    const code = btn.closest(".code")?.querySelector("code")?.textContent || "";
-    navigator.clipboard.writeText(code).then(() => {
-      btn.textContent = "Copied";
-      setTimeout(() => (btn.textContent = "Copy"), 1200);
-    });
+    const btn = /** @type {HTMLElement} */ (e.target).closest("button");
+    const box = /** @type {HTMLElement | null} */ (btn?.closest(".code"));
+    if (!btn || !box) return;
+    const code = box.querySelector("code")?.textContent || "";
+    if (btn.classList.contains("copy")) {
+      navigator.clipboard.writeText(code).then(() => {
+        btn.textContent = "Copied";
+        setTimeout(() => (btn.textContent = "Copy"), 1200);
+      });
+      return;
+    }
+    const msgId = Number(/** @type {HTMLElement} */ (box.closest(".msg"))?.dataset.id);
+    const block = Number(box.dataset.block);
+    if (btn.classList.contains("apply")) {
+      btn.textContent = "Reviewing…";
+      vscode.postMessage({ type: "apply", msgId, block, info: box.dataset.info || "", code });
+    } else if (btn.classList.contains("insert")) {
+      vscode.postMessage({ type: "insert", msgId, block, code });
+    }
   });
 
   window.addEventListener("message", (event) => {
@@ -183,6 +230,7 @@
       case "assistantStart":
         currentText = "";
         current = addMessage("assistant", '<span class="typing">Thinking…</span>');
+        current.dataset.id = String(msg.id);
         setBusy(true);
         break;
       case "token":
@@ -193,7 +241,7 @@
         }
         break;
       case "assistantEnd":
-        renderCurrent();
+        renderCurrent(true);
         if (current) {
           if (msg.stopped) current.insertAdjacentHTML("beforeend", '<div class="note">Stopped.</div>');
           if (msg.failed && !currentText) current.remove();
@@ -202,8 +250,23 @@
         setBusy(false);
         input.focus();
         break;
+      case "applied": {
+        const box = messages.querySelector(`.msg[data-id="${msg.msgId}"] .code[data-block="${msg.block}"]`);
+        const btn = box?.querySelector(msg.inserted ? ".insert" : ".apply");
+        if (btn) {
+          btn.textContent = msg.ok ? (msg.inserted ? "Inserted ✓" : "Applied ✓") : msg.inserted ? "Insert" : "Apply";
+          btn.classList.toggle("done", !!msg.ok);
+        }
+        break;
+      }
+      case "toolResults":
+        addMessage(
+          "tools",
+          msg.items.map((/** @type {any} */ r) => `<div class="${r.ok ? "" : "fail"}">${r.ok ? "✓" : "✗"} ${esc(r.label)}</div>`).join(""),
+        );
+        break;
       case "error":
-        addMessage("error", `<p>${esc(msg.message)}</p>`);
+        addMessage("error", `<p>${esc(msg.message).replace(/\n/g, "<br>")}</p>`);
         break;
       case "cleared":
         messages.querySelectorAll(".msg").forEach((/** @type {Element} */ el) => el.remove());

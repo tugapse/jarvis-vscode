@@ -2,7 +2,7 @@
   "name": "jarvis-vscode",
   "displayName": "Jarvis",
   "description": "Chat with your Jarvis Brain Server from VS Code.",
-  "version": "0.1.1",
+  "version": "0.3.0",
   "publisher": "tugapse",
   "license": "MIT",
   "repository": {
@@ -39,12 +39,22 @@
       { "command": "jarvis.newChat", "title": "New Chat", "category": "Jarvis", "icon": "$(add)" },
       { "command": "jarvis.explainSelection", "title": "Jarvis: Explain Selection" },
       { "command": "jarvis.askSelection", "title": "Ask Jarvis…" },
-      { "command": "jarvis.checkServer", "title": "Check Server Connection", "category": "Jarvis" }
+      { "command": "jarvis.checkServer", "title": "Check Server Connection", "category": "Jarvis" },
+      { "command": "jarvis.acceptProposal", "title": "Accept Jarvis Changes", "category": "Jarvis", "icon": "$(check)" },
+      { "command": "jarvis.rejectProposal", "title": "Reject Jarvis Changes", "category": "Jarvis", "icon": "$(close)" }
     ],
     "menus": {
       "editor/context": [
         { "command": "jarvis.explainSelection", "when": "editorHasSelection", "group": "jarvis@1" },
         { "command": "jarvis.askSelection", "when": "editorHasSelection", "group": "jarvis@2" }
+      ],
+      "editor/title": [
+        { "command": "jarvis.acceptProposal", "when": "resourceScheme == jarvis-proposal", "group": "navigation@1" },
+        { "command": "jarvis.rejectProposal", "when": "resourceScheme == jarvis-proposal", "group": "navigation@2" }
+      ],
+      "commandPalette": [
+        { "command": "jarvis.acceptProposal", "when": "resourceScheme == jarvis-proposal" },
+        { "command": "jarvis.rejectProposal", "when": "resourceScheme == jarvis-proposal" }
       ],
       "view/title": [
         { "command": "jarvis.newChat", "when": "view == jarvis.chatView", "group": "navigation" }

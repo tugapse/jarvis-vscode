@@ -24,6 +24,8 @@ export interface ChatMessage {
 
 export interface ChatOptions {
   model?: string;
+  /** Sent as `system_prompt_content`: the server drops `system` messages and uses this instead. */
+  systemPrompt?: string;
   signal?: AbortSignal;
   onToken: (text: string) => void;
 }
@@ -77,6 +79,7 @@ export class JarvisClient {
   async chatStream(messages: ChatMessage[], opts: ChatOptions): Promise<string> {
     const body: Record<string, unknown> = { messages, stream: true };
     if (opts.model) body.model = opts.model;
+    if (opts.systemPrompt) body.system_prompt_content = opts.systemPrompt;
 
     const res = await this.request("/api/v1/chat/completions", {
       method: "POST",

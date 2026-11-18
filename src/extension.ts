@@ -2,12 +2,14 @@ import * as vscode from "vscode";
 import { JarvisClient } from "./api/client";
 import { ChatViewProvider } from "./chat/ChatViewProvider";
 import { selectionContext } from "./context";
+import { EditProposals } from "./edits";
 
 export function activate(context: vscode.ExtensionContext): void {
   const getClient = () =>
     new JarvisClient(vscode.workspace.getConfiguration("jarvis").get<string>("serverUrl", "http://localhost:9999"));
 
-  const chat = new ChatViewProvider(context.extensionUri, getClient);
+  const proposals = new EditProposals();
+  const chat = new ChatViewProvider(context.extensionUri, getClient, proposals);
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   status.command = "jarvis.openChat";
   status.show();
@@ -44,6 +46,7 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   context.subscriptions.push(
+    proposals,
     status,
     { dispose: () => timer && clearInterval(timer) },
     vscode.window.registerWebviewViewProvider(ChatViewProvider.viewId, chat, {

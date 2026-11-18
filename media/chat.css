@@ -117,12 +117,26 @@ button[hidden] { display: none; }
   color: var(--vscode-descriptionForeground);
   background: var(--vscode-editorGroupHeader-tabsBackground);
 }
-.code-head .copy {
+.code-head .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.code-head .btns { display: flex; flex: none; gap: 2px; }
+.code-head button {
   padding: 1px 8px;
   font-size: 0.9em;
   color: var(--vscode-foreground);
   background: transparent;
 }
+.code-head button:hover { background: var(--vscode-toolbar-hoverBackground); }
+.code-head .apply {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+.code-head .apply:hover { background: var(--vscode-button-hoverBackground); }
+.code-head button.done { color: var(--vscode-testing-iconPassed, #3fb950); background: transparent; }
 .code pre {
   margin: 0;
   padding: 8px 10px;
@@ -149,6 +163,13 @@ button[hidden] { display: none; }
   flex-direction: column;
   gap: 6px;
 }
+.composer .ctx select {
+  flex: 1;
+  min-width: 0;
+  color: var(--vscode-dropdown-foreground);
+  background: var(--vscode-dropdown-background);
+  border: 1px solid var(--vscode-dropdown-border, transparent);
+}
 .composer .ctx {
   font-size: 0.9em;
   color: var(--vscode-descriptionForeground);
@@ -171,3 +192,18 @@ button[hidden] { display: none; }
   justify-content: flex-end;
   gap: 6px;
 }
+
+.tool-call, .msg.tools {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.85em;
+  color: var(--vscode-descriptionForeground);
+  padding: 4px 8px;
+  border-left: 2px solid var(--vscode-textLink-foreground);
+  background: var(--vscode-textCodeBlock-background);
+  border-radius: 0 3px 3px 0;
+  margin: 4px 0;
+}
+.msg.tools .fail { color: var(--vscode-errorForeground); }
+.code pre code .del { color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149); }
+.code pre code .add { color: var(--vscode-gitDecoration-addedResourceForeground, #3fb950); }
+.code pre code .marker { color: var(--vscode-descriptionForeground); opacity: 0.7; }
