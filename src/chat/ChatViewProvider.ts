@@ -311,6 +311,25 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.post({ type: "personas", items, selected });
   }
 
+  /**
+   * The model to request: the user's pick, else the model the server has loaded. Never leave it
+   * empty: the server reads "no model" as the "default" config and swaps to it, reloading the
+   * weights even when they are the same as the loaded ones.
+   */
+  private async effectiveModel(): Promise<string | undefined> {
+    const picked = this.config("model", "");
+    if (picked) return picked;
+    if (!this.loadedModel) {
+      try {
+        const health = await this.getClient().health();
+        if (health.loaded) this.loadedModel = health.model;
+      } catch {
+        /* offline: the request will report it */
+      }
+    }
+    return this.loadedModel ?? undefined;
+  }
+
   /** The system prompt for the chosen persona, always with the tool and edit rules. */
   private async systemPrompt(): Promise<string> {
     const persona = this.config("persona", "");
@@ -407,7 +426,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private async streamReply(system: string, abort: AbortController): Promise<string | null> {
     const msgId = ++this.msgCounter;
     this.turnTargets.set(msgId, this.lastTargets);
-    const model = this.config("model", "") || undefined;
+    const model = await this.effectiveModel();
     const modelLabel = model ?? this.loadedModel ?? "";
     this.post({ type: "assistantStart", id: msgId, model: modelLabel });
     const started = Date.now();
@@ -457,7 +476,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     const abort = new AbortController();
     this.abort = abort;
     const msgId = ++this.msgCounter;
-    const model = this.config("model", "") || undefined;
+    const model = await this.effectiveModel();
     this.post({ type: "userMessage", text: "/commit" });
     this.post({ type: "assistantStart", id: msgId, model: `${model ?? this.loadedModel ?? ""} · commit task` });
     const started = Date.now();

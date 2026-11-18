@@ -88,8 +88,19 @@ export async function generateCommitMessage(
     /* the task prompt is optional */
   }
 
+  // Without a model the server swaps to its "default" config: use the loaded one instead.
+  let model = opts.model;
+  if (!model) {
+    try {
+      const health = await client.health();
+      if (health.loaded) model = health.model;
+    } catch {
+      /* offline: chatStream reports it */
+    }
+  }
+
   const message = await client.chatStream([{ role: "user", content: `${template.text.trimEnd()}\n${diff}` }], {
-    model: opts.model,
+    model,
     session: opts.session,
     systemPrompt: system || undefined,
     signal: opts.signal,

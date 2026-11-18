@@ -46,5 +46,5 @@ npm install
 npm run build        # or: npm run watch
 # F5 in VS Code → "Run Jarvis Extension"
 npm run package      # → jarvis-vscode-<version>.vsix
-code --install-extension jarvis-vscode-0.5.0.vsix
+code --install-extension jarvis-vscode-0.5.1.vsix
 ```
