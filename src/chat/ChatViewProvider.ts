@@ -58,6 +58,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   // Server info.
   private loadedModel: string | null = null;
   private runId?: string;
+  /** The next request makes the Brain load a model (none loaded, or a different one picked). */
+  private coldStart = false;
   private visionModels = new Set<string>();
   private personaCache = new Map<string, string>();
 
@@ -346,16 +348,16 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
    */
   private async effectiveModel(): Promise<string | undefined> {
     const picked = this.config("model", "");
-    if (picked) return picked;
-    if (!this.loadedModel) {
-      try {
-        const health = await this.getClient().brainHealth();
-        if (health.loaded) this.loadedModel = health.model;
-      } catch {
-        /* offline: the request will report it */
-      }
+    // Asked on every turn: the Brain may unload its model when idle (health then says "JARVIS",
+    // loaded=false). Never send that name: without a model the Brain loads its default config.
+    try {
+      const health = await this.getClient().brainHealth();
+      this.loadedModel = health.loaded ? health.model : null;
+    } catch {
+      /* offline: keep the last known model; the request will report the error */
     }
-    return this.loadedModel ?? undefined;
+    this.coldStart = !this.loadedModel || (!!picked && picked !== this.loadedModel);
+    return picked || this.loadedModel || undefined;
   }
 
   /** The system prompt for the chosen persona, always with the tool and edit rules. */
@@ -456,7 +458,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.turnTargets.set(msgId, this.lastTargets);
     const model = await this.effectiveModel();
     const modelLabel = model ?? this.loadedModel ?? "";
-    this.post({ type: "assistantStart", id: msgId, model: modelLabel });
+    this.post({ type: "assistantStart", id: msgId, model: modelLabel || "default", loading: this.coldStart });
     const started = Date.now();
     let tokens = 0;
     let reply = "";
@@ -550,7 +552,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     const msgId = ++this.msgCounter;
     const model = await this.effectiveModel();
     const pipeline = this.config("agentPipeline", "") || undefined;
-    this.post({ type: "assistantStart", id: msgId, model: `${model ?? ""} · agent${pipeline ? ` (${pipeline})` : ""}`, agent: true });
+    this.post({ type: "assistantStart", id: msgId, model: `${model ?? "default"} · agent${pipeline ? ` (${pipeline})` : ""}`, agent: true, loading: this.coldStart });
     try {
       const result = await runAgentTurn(
         client,
@@ -592,7 +594,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     const msgId = ++this.msgCounter;
     const model = await this.effectiveModel();
     this.post({ type: "userMessage", text: "/commit" });
-    this.post({ type: "assistantStart", id: msgId, model: `${model ?? this.loadedModel ?? ""} · commit task` });
+    this.post({ type: "assistantStart", id: msgId, model: `${model ?? "default"} · commit task`, loading: this.coldStart });
     const started = Date.now();
     let tokens = 0;
     try {

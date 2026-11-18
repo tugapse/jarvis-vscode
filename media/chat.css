@@ -498,3 +498,4 @@ body.busy .msg.agent:last-of-type .steps .phase::before {
 .perm-actions button { padding: 2px 10px; }
 .perm-actions button:disabled { opacity: 0.5; cursor: default; }
 .perm-state { font-size: 0.85em; color: var(--vscode-descriptionForeground); }
+.loading-note { margin-left: 8px; font-size: 0.85em; font-style: italic; color: var(--vscode-descriptionForeground); }

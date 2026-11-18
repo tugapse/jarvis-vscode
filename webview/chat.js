@@ -603,7 +603,7 @@ function handle(/** @type {any} */ msg) {
       current = addMessage(
         "assistant",
         `<span class="who">Jarvis</span><span class="model">${esc(msg.model || "")}</span>`,
-        TYPING,
+        msg.loading ? `${TYPING}<span class="loading-note">Loading the model on the server — the first reply can take a while…</span>` : TYPING,
       );
       current.dataset.id = String(msg.id);
       if (msg.agent) {
