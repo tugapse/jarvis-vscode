@@ -88,3 +88,20 @@ function fence(title: string, language: string, code: string, note: string): str
   const ticks = code.includes("```") ? "````" : "```";
   return `File: ${title} (${note})\n${ticks}${language}\n${code}\n${ticks}`;
 }
+
+/** Short labels of what each context mode would send right now (for the chip above the input). */
+export function contextLabels(): { active: string | null; visible: string | null } {
+  const label = (e: vscode.TextEditor) => {
+    const file = relPath(e.document.uri);
+    if (e.selection.isEmpty) return file;
+    const { start, end } = e.selection;
+    const last = end.character === 0 && end.line > start.line ? end.line - 1 : end.line;
+    return start.line === last ? `${file}:${start.line + 1}` : `${file}:${start.line + 1}-${last + 1}`;
+  };
+  const isFile = (e?: vscode.TextEditor): e is vscode.TextEditor =>
+    !!e && (e.document.uri.scheme === "file" || e.document.uri.scheme === "untitled");
+  const active = vscode.window.activeTextEditor;
+  const visible = [active, ...vscode.window.visibleTextEditors].filter(isFile);
+  const names = [...new Set(visible.map(label))];
+  return { active: isFile(active) ? label(active) : null, visible: names.length ? names.join(", ") : null };
+}

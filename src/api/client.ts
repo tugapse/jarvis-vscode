@@ -15,11 +15,30 @@ export interface ModelConfig {
   model_name?: string;
   model_type?: string;
   loadable: boolean;
+  vision?: boolean;
+  n_ctx?: number;
 }
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
+  /** Image data URLs; the server only looks at the images of the last message. */
+  images?: string[];
+}
+
+export interface PromptInfo {
+  name: string;
+  path: string;
+}
+
+export interface Stats {
+  active: boolean;
+  model: string;
+  prompt_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  window: number;
+  usage_percent: number;
 }
 
 export interface ChatOptions {
@@ -73,6 +92,26 @@ export class JarvisClient {
   async modelConfigs(): Promise<ModelConfig[]> {
     const res = await this.request("/api/v1/model-configs", {}, 10000);
     return (await res.json()) as ModelConfig[];
+  }
+
+  async prompts(): Promise<PromptInfo[]> {
+    const res = await this.request("/api/v1/prompts", {}, 10000);
+    const body = (await res.json()) as { prompts?: PromptInfo[] } | PromptInfo[];
+    return Array.isArray(body) ? body : body.prompts ?? [];
+  }
+
+  /** The text of one of the server's prompts, e.g. "system-prompt/task". */
+  async prompt(path: string): Promise<string> {
+    const res = await this.request(`/api/v1/prompts/${path.split("/").map(encodeURIComponent).join("/")}`, {}, 10000);
+    const body = (await res.json()) as unknown;
+    if (typeof body === "string") return body;
+    const obj = body as { content?: string };
+    return obj.content ?? "";
+  }
+
+  async stats(): Promise<Stats> {
+    const res = await this.request("/api/v1/stats", {}, 5000);
+    return (await res.json()) as Stats;
   }
 
   /** Streams a chat completion; resolves with the full reply when the server sends [DONE]. */

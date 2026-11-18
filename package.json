@@ -2,7 +2,7 @@
   "name": "jarvis-vscode",
   "displayName": "Jarvis",
   "description": "Chat with your Jarvis Brain Server from VS Code.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "tugapse",
   "license": "MIT",
   "repository": {
@@ -12,9 +12,15 @@
   "engines": {
     "vscode": "^1.90.0"
   },
-  "categories": ["AI", "Chat", "Programming Languages"],
+  "categories": [
+    "AI",
+    "Chat",
+    "Programming Languages"
+  ],
   "main": "./dist/extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "viewsContainers": {
       "activitybar": [
@@ -35,29 +41,108 @@
       ]
     },
     "commands": [
-      { "command": "jarvis.openChat", "title": "Open Chat", "category": "Jarvis" },
-      { "command": "jarvis.newChat", "title": "New Chat", "category": "Jarvis", "icon": "$(add)" },
-      { "command": "jarvis.explainSelection", "title": "Jarvis: Explain Selection" },
-      { "command": "jarvis.askSelection", "title": "Ask Jarvis…" },
-      { "command": "jarvis.checkServer", "title": "Check Server Connection", "category": "Jarvis" },
-      { "command": "jarvis.acceptProposal", "title": "Accept Jarvis Changes", "category": "Jarvis", "icon": "$(check)" },
-      { "command": "jarvis.rejectProposal", "title": "Reject Jarvis Changes", "category": "Jarvis", "icon": "$(close)" }
+      {
+        "command": "jarvis.openChat",
+        "title": "Open Chat",
+        "category": "Jarvis"
+      },
+      {
+        "command": "jarvis.newChat",
+        "title": "New Chat",
+        "category": "Jarvis",
+        "icon": "$(add)"
+      },
+      {
+        "command": "jarvis.showHistory",
+        "title": "Show Conversations",
+        "category": "Jarvis",
+        "icon": "$(history)"
+      },
+      {
+        "command": "jarvis.generateCommitMessage",
+        "title": "Generate Commit Message with Jarvis",
+        "category": "Jarvis",
+        "icon": "$(hubot)"
+      },
+      {
+        "command": "jarvis.explainSelection",
+        "title": "Jarvis: Explain Selection"
+      },
+      {
+        "command": "jarvis.askSelection",
+        "title": "Ask Jarvis…"
+      },
+      {
+        "command": "jarvis.checkServer",
+        "title": "Check Server Connection",
+        "category": "Jarvis"
+      },
+      {
+        "command": "jarvis.acceptProposal",
+        "title": "Accept Jarvis Changes",
+        "category": "Jarvis",
+        "icon": "$(check)"
+      },
+      {
+        "command": "jarvis.rejectProposal",
+        "title": "Reject Jarvis Changes",
+        "category": "Jarvis",
+        "icon": "$(close)"
+      }
     ],
     "menus": {
       "editor/context": [
-        { "command": "jarvis.explainSelection", "when": "editorHasSelection", "group": "jarvis@1" },
-        { "command": "jarvis.askSelection", "when": "editorHasSelection", "group": "jarvis@2" }
+        {
+          "command": "jarvis.explainSelection",
+          "when": "editorHasSelection",
+          "group": "jarvis@1"
+        },
+        {
+          "command": "jarvis.askSelection",
+          "when": "editorHasSelection",
+          "group": "jarvis@2"
+        }
       ],
       "editor/title": [
-        { "command": "jarvis.acceptProposal", "when": "resourceScheme == jarvis-proposal", "group": "navigation@1" },
-        { "command": "jarvis.rejectProposal", "when": "resourceScheme == jarvis-proposal", "group": "navigation@2" }
+        {
+          "command": "jarvis.acceptProposal",
+          "when": "resourceScheme == jarvis-proposal",
+          "group": "navigation@1"
+        },
+        {
+          "command": "jarvis.rejectProposal",
+          "when": "resourceScheme == jarvis-proposal",
+          "group": "navigation@2"
+        }
       ],
       "commandPalette": [
-        { "command": "jarvis.acceptProposal", "when": "resourceScheme == jarvis-proposal" },
-        { "command": "jarvis.rejectProposal", "when": "resourceScheme == jarvis-proposal" }
+        {
+          "command": "jarvis.acceptProposal",
+          "when": "resourceScheme == jarvis-proposal"
+        },
+        {
+          "command": "jarvis.rejectProposal",
+          "when": "resourceScheme == jarvis-proposal"
+        }
       ],
       "view/title": [
-        { "command": "jarvis.newChat", "when": "view == jarvis.chatView", "group": "navigation" }
+        {
+          "command": "jarvis.showHistory",
+          "when": "view == jarvis.chatView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "jarvis.newChat",
+          "when": "view == jarvis.chatView",
+          "group": "navigation@2"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "jarvis.generateCommitMessage",
+          "when": "scmProvider == git",
+          "group": "navigation@50"
+        }
       ]
     },
     "configuration": {
@@ -72,6 +157,11 @@
           "type": "string",
           "default": "",
           "description": "Model config to use (empty = the model the server has loaded)."
+        },
+        "jarvis.persona": {
+          "type": "string",
+          "default": "",
+          "description": "System prompt from the Jarvis server to use as persona, e.g. system-prompt/agents/jarvis (empty = the built-in coding persona). The tool and edit rules are always added."
         },
         "jarvis.healthIntervalSeconds": {
           "type": "number",
@@ -93,6 +183,7 @@
     "@types/vscode": "1.90.0",
     "@vscode/vsce": "3.2.1",
     "esbuild": "0.25.0",
-    "typescript": "5.9.2"
+    "typescript": "5.9.2",
+    "highlight.js": "11.11.1"
   }
 }

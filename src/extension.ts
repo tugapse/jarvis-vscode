@@ -1,29 +1,46 @@
 import * as vscode from "vscode";
 import { JarvisClient } from "./api/client";
 import { ChatViewProvider } from "./chat/ChatViewProvider";
+import { generateCommitMessage, pickRepository } from "./commit";
 import { selectionContext } from "./context";
 import { EditProposals } from "./edits";
+import { ConversationStore } from "./history";
 
 export function activate(context: vscode.ExtensionContext): void {
-  const getClient = () =>
-    new JarvisClient(vscode.workspace.getConfiguration("jarvis").get<string>("serverUrl", "http://localhost:9999"));
+  const config = () => vscode.workspace.getConfiguration("jarvis");
+  const getClient = () => new JarvisClient(config().get<string>("serverUrl", "http://localhost:9999"));
 
   const proposals = new EditProposals();
-  const chat = new ChatViewProvider(context.extensionUri, getClient, proposals);
+  const store = new ConversationStore(context.workspaceState);
+  const chat = new ChatViewProvider(context.extensionUri, getClient, proposals, store);
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   status.command = "jarvis.openChat";
   status.show();
 
+  // ---------------------------------------------------------------- status bar
+
   let timer: NodeJS.Timeout | undefined;
   const checkHealth = async (notify = false): Promise<void> => {
-    const url = vscode.workspace.getConfiguration("jarvis").get<string>("serverUrl");
+    const url = config().get<string>("serverUrl");
+    const client = getClient();
     try {
-      const health = await getClient().health();
+      const health = await client.health();
       const model = health.loaded ? health.model : "no model loaded";
-      status.text = "$(hubot) Jarvis $(pass-filled)";
-      status.tooltip = `Brain Server online at ${url}\nModel: ${model}${health.relay ? `\nRelay → ${health.relay}` : ""}`;
+      let usage = "";
+      let usageLine = "";
+      try {
+        const s = await client.stats();
+        if (s.window) {
+          usage = ` ${Math.round(s.usage_percent)}%`;
+          usageLine = `\nContext of the last request: ${s.total_tokens.toLocaleString()} / ${s.window.toLocaleString()} tokens (${Math.round(s.usage_percent)}%)`;
+        }
+      } catch {
+        /* stats are optional */
+      }
+      status.text = `$(hubot) Jarvis$(pass-filled)${usage}`;
+      status.tooltip = `Brain Server online at ${url}\nModel: ${model}${health.relay ? `\nRelay → ${health.relay}` : ""}${usageLine}`;
       status.backgroundColor = undefined;
-      chat.setStatus(true, model);
+      chat.setStatus(true, health.loaded ? health.model : undefined);
       if (notify) void vscode.window.showInformationMessage(`Jarvis: online at ${url} (${model}).`);
     } catch (err) {
       status.text = "$(hubot) Jarvis $(error)";
@@ -35,14 +52,55 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   const schedule = () => {
     if (timer) clearInterval(timer);
-    const seconds = Math.max(5, vscode.workspace.getConfiguration("jarvis").get<number>("healthIntervalSeconds", 30));
+    const seconds = Math.max(5, config().get<number>("healthIntervalSeconds", 30));
     timer = setInterval(() => void checkHealth(), seconds * 1000);
   };
+
+  // ---------------------------------------------------------------- context chip
+
+  let contextTimer: NodeJS.Timeout | undefined;
+  const contextChanged = () => {
+    if (contextTimer) clearTimeout(contextTimer);
+    contextTimer = setTimeout(() => chat.pushContext(), 150);
+  };
+
+  // ---------------------------------------------------------------- commands
 
   const requireSelection = () => {
     const ctx = selectionContext();
     if (!ctx) void vscode.window.showWarningMessage("Jarvis: select some code first.");
     return ctx;
+  };
+
+  const commitFromScm = async (arg?: { rootUri?: vscode.Uri }) => {
+    const repo = pickRepository(arg);
+    if (!repo) {
+      void vscode.window.showErrorMessage("Jarvis: no Git repository is open.");
+      return;
+    }
+    await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.SourceControl, title: "Jarvis is writing the commit message…", cancellable: true },
+      async (_progress, token) => {
+        const abort = new AbortController();
+        token.onCancellationRequested(() => abort.abort());
+        let streamed = "";
+        try {
+          const result = await generateCommitMessage(getClient(), context.extensionUri, {
+            repo,
+            model: config().get<string>("model", "") || undefined,
+            signal: abort.signal,
+            onToken: (text) => {
+              streamed += text;
+              repo.inputBox.value = streamed.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trimStart();
+            },
+          });
+          repo.inputBox.value = result.message;
+          if (!result.staged) void vscode.window.showInformationMessage("Jarvis: nothing was staged, so the message describes all changes.");
+        } catch (err) {
+          if (!abort.signal.aborted) void vscode.window.showErrorMessage(`Jarvis: ${(err as Error).message}`);
+        }
+      },
+    );
   };
 
   context.subscriptions.push(
@@ -52,11 +110,11 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerWebviewViewProvider(ChatViewProvider.viewId, chat, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
-    vscode.commands.registerCommand("jarvis.openChat", () =>
-      vscode.commands.executeCommand(`${ChatViewProvider.viewId}.focus`),
-    ),
+    vscode.commands.registerCommand("jarvis.openChat", () => vscode.commands.executeCommand(`${ChatViewProvider.viewId}.focus`)),
     vscode.commands.registerCommand("jarvis.newChat", () => chat.newChat()),
+    vscode.commands.registerCommand("jarvis.showHistory", () => chat.showHistory()),
     vscode.commands.registerCommand("jarvis.checkServer", () => checkHealth(true)),
+    vscode.commands.registerCommand("jarvis.generateCommitMessage", commitFromScm),
     vscode.commands.registerCommand("jarvis.explainSelection", async () => {
       const ctx = requireSelection();
       if (ctx) await chat.ask("Explain what this code does, step by step, and point out any problems.", ctx);
@@ -71,6 +129,9 @@ export function activate(context: vscode.ExtensionContext): void {
       });
       if (question?.trim()) await chat.ask(question.trim(), ctx);
     }),
+    vscode.window.onDidChangeActiveTextEditor(contextChanged),
+    vscode.window.onDidChangeTextEditorSelection(contextChanged),
+    vscode.window.onDidChangeVisibleTextEditors(contextChanged),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("jarvis.serverUrl")) void checkHealth();
       if (e.affectsConfiguration("jarvis.healthIntervalSeconds")) schedule();

@@ -1,68 +1,27 @@
 import * as vscode from "vscode";
 import { ChatMessage, JarvisClient } from "../api/client";
-import { ContextMode, EditorContext, contextFor, relPath } from "../context";
-import { EditProposals, EditTarget, parseFenceInfo, resolvePath } from "../edits";
-import { applyPatch as applyPatchText, isPatch, parsePatch } from "../patch";
+import { generateCommitMessage } from "../commit";
+import { ContextMode, EditorContext, contextFor, contextLabels } from "../context";
+import { EditProposals, EditTarget } from "../edits";
+import { Conversation, ConversationStore, TranscriptItem, newConversationId, titleFrom } from "../history";
 import { parseToolCalls, runTools, toolResultsMessage } from "../tools";
+import { CodeApplier } from "./apply";
+import { BASE_PROMPT, DEFAULT_SYSTEM_PROMPT, RULES, SLASH_PROMPTS, TOOLS_REMINDER } from "./prompts";
 
 type FromWebview =
   | { type: "ready" }
-  | { type: "send"; text: string; contextMode: ContextMode }
+  | { type: "send"; text: string; contextMode: ContextMode; images?: string[] }
   | { type: "stop" }
   | { type: "newChat" }
+  | { type: "history" }
+  | { type: "regenerate" }
   | { type: "setModel"; model: string }
+  | { type: "setPersona"; persona: string }
   | { type: "refreshModels" }
   | { type: "apply"; msgId: number; block: number; info: string; code: string }
   | { type: "insert"; msgId: number; block: number; code: string };
 
 const MAX_TOOL_ROUNDS = 8;
-// Small local models follow the last message more than the system prompt: without this reminder
-// gemma4 asked the user for the code instead of calling a tool (0/4), with it it called one (2/2).
-const TOOLS_REMINDER =
-  "\n\n[Workspace tools available: list_dir, read_file, smart_search, grep_file — reply with a ```tool block to use them.]";
-
-const SYSTEM_PROMPT = `You are Jarvis, a coding assistant inside VS Code. Answer concisely in the user's language. Use Markdown.
-
-## Reading the workspace
-You have tools to read the user's open workspace (read-only). When the question is about their project or code
-you have not been given, USE THE TOOLS YOURSELF — never ask the user to paste code or to run a tool.
-Start with smart_search or list_dir to find the file, then read_file it. To call tools, reply with ONLY a tool block:
-\`\`\`tool
-list_dir: src
-read_file: src/app.ts
-smart_search: load_config | src
-grep_file: src/app.ts | def \\w+
-\`\`\`
-- list_dir: <folder>  — files and folders ("." = workspace root)
-- read_file: <file>  — the whole file
-- smart_search: <pattern> | <folder, optional>  — regex (case-insensitive) in file names and contents
-- grep_file: <file> | <pattern>  — matching lines of one file, with line numbers
-One call per line; several lines run together. The results come back in the next message. Read before you change a file you have not seen. Do not invent file contents.
-
-Example — user: "How does the app load its settings?" Your whole reply:
-\`\`\`tool
-smart_search: settings|config
-\`\`\`
-Then, with the results, read_file the right file and answer. You do not need permission to read.
-
-## Changing files
-The user applies your code blocks to files with one click, so:
-- To change an existing file, use a patch block: the language is \`patch\` followed by the path, then one or more SEARCH/REPLACE pairs.
-  SEARCH must be copied EXACTLY from the file (same indentation), only the few lines needed, and appear once in the file.
-\`\`\`patch src/utils.py
-<<<<<<< SEARCH
-def add(a, b):
-    return a + b
-=======
-def add(a, b):
-    """Return the sum of a and b."""
-    return a + b
->>>>>>> REPLACE
-\`\`\`
-- If you were given selected lines (File: <path>:<start>-<end>) and only change those, you may instead write
-  \`\`\`ts src/app.ts:<start>-<end> with ONLY the new version of those lines.
-- For a NEW file, write its complete content: \`\`\`ts src/new-file.ts
-- Never write "..." or "rest unchanged". Code that is only an example goes in a block without a path.`;
 
 export class ChatViewProvider implements vscode.WebviewViewProvider {
   static readonly viewId = "jarvis.chatView";
@@ -70,24 +29,37 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private ready = false;
   private queue: Array<() => void> = [];
-  private history: ChatMessage[] = [];
   private abort?: AbortController;
   private msgCounter = 0;
   /** Edit targets of the context sent with each reply (by assistant message id). */
   private turnTargets = new Map<number, EditTarget[]>();
+  private readonly applier: CodeApplier;
+
+  // The conversation: what the model sees, what the chat shows, and where the last prompt starts.
+  private conv: Conversation = this.emptyConversation();
+  private lastPromptIndex = -1;
+  private lastTargets: EditTarget[] = [];
+
+  // Server info.
+  private loadedModel: string | null = null;
+  private visionModels = new Set<string>();
+  private personaCache = new Map<string, string>();
 
   constructor(
     private readonly extensionUri: vscode.Uri,
     private readonly getClient: () => JarvisClient,
-    private readonly proposals: EditProposals,
-  ) {}
+    proposals: EditProposals,
+    private readonly store: ConversationStore,
+  ) {
+    this.applier = new CodeApplier(proposals, (m) => this.post(m), (id) => this.turnTargets.get(id) ?? []);
+  }
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
     this.ready = false;
     view.webview.options = {
       enableScripts: true,
-      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, "media")],
+      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, "media"), vscode.Uri.joinPath(this.extensionUri, "dist")],
     };
     view.webview.html = this.html(view.webview);
     view.webview.onDidReceiveMessage((msg: FromWebview) => this.onMessage(msg));
@@ -105,14 +77,81 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   newChat(): void {
     this.abort?.abort();
-    this.history = [];
+    this.conv = this.emptyConversation();
     this.turnTargets.clear();
+    this.lastPromptIndex = -1;
     this.post({ type: "cleared" });
   }
 
   /** Tells the webview whether the server is up (from the status bar health check). */
   setStatus(online: boolean, model?: string): void {
+    if (online && model) this.loadedModel = model;
     this.post({ type: "status", online, model });
+  }
+
+  /** Sends the labels of what each context mode would attach (called on editor/selection changes). */
+  pushContext(): void {
+    this.post({ type: "context", ...contextLabels() });
+  }
+
+  async showHistory(): Promise<void> {
+    type Item = vscode.QuickPickItem & { id?: string; action?: "clear" };
+    const convs = this.store.list();
+    if (!convs.length) {
+      void vscode.window.showInformationMessage("Jarvis: no saved conversations in this workspace yet.");
+      return;
+    }
+    const remove: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon("trash"), tooltip: "Delete" };
+    const qp = vscode.window.createQuickPick<Item>();
+    const build = () => [
+      ...this.store.list().map((c) => ({
+        label: (c.id === this.conv.id ? "$(comment-discussion) " : "") + c.title,
+        description: new Date(c.updated).toLocaleString(),
+        detail: `${c.transcript.filter((t) => t.role === "user").length} messages`,
+        id: c.id,
+        buttons: [remove],
+      })),
+      { label: "$(clear-all) Delete all conversations", action: "clear" as const },
+    ];
+    qp.items = build();
+    qp.title = "Jarvis conversations";
+    qp.placeholder = "Pick a conversation to continue";
+    qp.onDidTriggerItemButton(async (e) => {
+      if (e.item.id) await this.store.remove(e.item.id);
+      qp.items = build();
+    });
+    qp.onDidAccept(async () => {
+      const item = qp.selectedItems[0];
+      qp.hide();
+      if (item?.action === "clear") {
+        const ok = await vscode.window.showWarningMessage("Delete all Jarvis conversations of this workspace?", { modal: true }, "Delete");
+        if (ok) await this.store.clear();
+      } else if (item?.id) {
+        this.restore(item.id);
+      }
+    });
+    qp.onDidHide(() => qp.dispose());
+    qp.show();
+  }
+
+  private restore(id: string): void {
+    const conv = this.store.get(id);
+    if (!conv) return;
+    this.abort?.abort();
+    this.conv = { ...conv, history: [...conv.history], transcript: [...conv.transcript] };
+    this.turnTargets.clear();
+    this.lastPromptIndex = this.conv.history.map((m) => m.role).lastIndexOf("user");
+    // Tool results are user messages too: the regenerate point is the last real prompt.
+    while (this.lastPromptIndex > 0 && this.conv.history[this.lastPromptIndex].content.startsWith("Tool results")) {
+      this.lastPromptIndex = this.conv.history.slice(0, this.lastPromptIndex).map((m) => m.role).lastIndexOf("user");
+    }
+    this.lastTargets = [];
+    this.msgCounter = Math.max(this.msgCounter, ...this.conv.transcript.map((t) => (t.role === "assistant" ? t.id ?? 0 : 0)));
+    this.post({ type: "restore", items: this.conv.transcript });
+  }
+
+  private emptyConversation(): Conversation {
+    return { id: newConversationId(), title: "New chat", updated: Date.now(), history: [], transcript: [] };
   }
 
   private whenReady(fn: () => void): void {
@@ -124,15 +163,22 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (this.view && this.ready) void this.view.webview.postMessage(msg);
   }
 
+  private config<T>(key: string, fallback: T): T {
+    return vscode.workspace.getConfiguration("jarvis").get<T>(key, fallback);
+  }
+
   private async onMessage(msg: FromWebview): Promise<void> {
     switch (msg.type) {
       case "ready":
         this.ready = true;
-        await this.loadModels();
+        this.pushContext();
+        if (this.conv.transcript.length) this.post({ type: "restore", items: this.conv.transcript });
+        void this.loadModels();
+        void this.loadPersonas();
         this.queue.splice(0).forEach((fn) => fn());
         break;
       case "send":
-        await this.send(msg.text, contextFor(msg.contextMode));
+        await this.onSend(msg.text, msg.contextMode, msg.images ?? []);
         break;
       case "stop":
         this.abort?.abort();
@@ -140,55 +186,148 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       case "newChat":
         this.newChat();
         break;
+      case "history":
+        await this.showHistory();
+        break;
+      case "regenerate":
+        await this.regenerate();
+        break;
       case "setModel":
-        await vscode.workspace
-          .getConfiguration("jarvis")
-          .update("model", msg.model, vscode.ConfigurationTarget.Global);
+        await vscode.workspace.getConfiguration("jarvis").update("model", msg.model, vscode.ConfigurationTarget.Global);
+        this.post({ type: "vision", enabled: this.hasVision(msg.model) });
+        break;
+      case "setPersona":
+        await vscode.workspace.getConfiguration("jarvis").update("persona", msg.persona, vscode.ConfigurationTarget.Global);
         break;
       case "refreshModels":
-        await this.loadModels();
+        this.personaCache.clear();
+        await Promise.all([this.loadModels(), this.loadPersonas()]);
         break;
       case "apply":
-        await this.apply(msg.msgId, msg.block, msg.info, msg.code);
+        await this.applier.apply(msg.msgId, msg.block, msg.info, msg.code);
         break;
       case "insert":
-        await this.insert(msg.msgId, msg.block, msg.code);
+        await this.applier.insert(msg.msgId, msg.block, msg.code);
         break;
     }
   }
 
+  // ---------------------------------------------------------------- server info
+
+  private hasVision(model: string): boolean {
+    return this.visionModels.has(model || this.loadedModel || "");
+  }
+
   private async loadModels(): Promise<void> {
-    const selected = vscode.workspace.getConfiguration("jarvis").get<string>("model", "");
+    const selected = this.config("model", "");
     try {
       const client = this.getClient();
       const [models, health] = await Promise.all([client.modelConfigs(), client.health()]);
+      this.loadedModel = health.loaded ? health.model : null;
+      const loadable = models.filter((m) => m.loadable);
+      this.visionModels = new Set(loadable.filter((m) => m.vision).map((m) => m.key));
       this.post({
         type: "models",
-        models: models.filter((m) => m.loadable).map((m) => m.key),
+        models: loadable.map((m) => m.key),
+        vision: [...this.visionModels],
         selected,
-        loaded: health.loaded ? health.model : null,
+        selectedVision: this.hasVision(selected),
+        loaded: this.loadedModel,
       });
     } catch (err) {
       this.post({ type: "models", models: [], selected, loaded: null, error: (err as Error).message });
     }
   }
 
-  private async send(prompt: string, context: EditorContext | null): Promise<void> {
+  private async loadPersonas(): Promise<void> {
+    const selected = this.config("persona", "");
+    const items = [{ value: "", label: "Jarvis · coding" }];
+    try {
+      const prompts = await this.getClient().prompts();
+      for (const p of prompts) {
+        if (!p.path.startsWith("system-prompt/") || p.path === "system-prompt/task") continue;
+        items.push({ value: p.path, label: p.path.replace(/^system-prompt\//, "") });
+      }
+    } catch {
+      /* server offline: only the built-in persona */
+    }
+    if (selected && !items.some((i) => i.value === selected)) items.push({ value: selected, label: `${selected} (offline)` });
+    this.post({ type: "personas", items, selected });
+  }
+
+  /** The system prompt for the chosen persona, always with the tool and edit rules. */
+  private async systemPrompt(): Promise<string> {
+    const persona = this.config("persona", "");
+    if (!persona) return DEFAULT_SYSTEM_PROMPT;
+    let text = this.personaCache.get(persona);
+    if (text === undefined) {
+      try {
+        text = await this.getClient().prompt(persona);
+      } catch {
+        text = "";
+      }
+      this.personaCache.set(persona, text);
+    }
+    return text.trim() ? `${text.trim()}\n\n## Working inside VS Code\n${BASE_PROMPT}\n\n${RULES}` : DEFAULT_SYSTEM_PROMPT;
+  }
+
+  // ---------------------------------------------------------------- sending
+
+  private async onSend(text: string, mode: ContextMode, images: string[]): Promise<void> {
+    const slash = text.match(/^(\/\w+)\b\s*([\s\S]*)$/);
+    if (slash) {
+      const [, cmd, rest] = slash;
+      if (cmd === "/new" || cmd === "/clear") return this.newChat();
+      if (cmd === "/commit") return this.commit();
+      const template = SLASH_PROMPTS[cmd];
+      if (template) {
+        const context = contextFor(mode === "none" ? "active" : mode);
+        return this.send(rest.trim() ? `${template}\n\n${rest.trim()}` : template, context, images, text);
+      }
+    }
+    await this.send(text, contextFor(mode), images);
+  }
+
+  /** Sends a user prompt; `shown` is what the chat displays (e.g. the slash command as typed). */
+  private async send(prompt: string, context: EditorContext | null, images: string[] = [], shown = prompt): Promise<void> {
     if (this.abort) {
       this.post({ type: "error", message: "Jarvis is still answering — stop it first." });
       return;
     }
+    if (images.length && !this.hasVision(this.config("model", ""))) {
+      this.post({ type: "error", message: "The selected model can't see images; they were not sent." });
+      images = [];
+    }
+    const content = (context ? `${prompt}\n\n${context.text}` : prompt) + TOOLS_REMINDER;
+    const message: ChatMessage = { role: "user", content };
+    if (images.length) message.images = images;
+    this.conv.history.push(message);
+    this.lastPromptIndex = this.conv.history.length - 1;
+    this.lastTargets = context?.targets ?? [];
+    if (!this.conv.transcript.length) this.conv.title = titleFrom(shown);
+    this.conv.transcript.push({ role: "user", text: shown, contextLabel: context?.label });
+    this.post({ type: "userMessage", text: shown, contextLabel: context?.label, images });
+    await this.runConversation();
+  }
+
+  private async regenerate(): Promise<void> {
+    if (this.abort || this.lastPromptIndex < 0) return;
+    this.conv.history = this.conv.history.slice(0, this.lastPromptIndex + 1);
+    const lastUser = this.conv.transcript.map((t) => t.role).lastIndexOf("user");
+    this.conv.transcript = this.conv.transcript.slice(0, lastUser + 1);
+    this.post({ type: "truncate" });
+    await this.runConversation();
+  }
+
+  /** Streams replies; when a reply calls tools, runs them, sends the results and asks again. */
+  private async runConversation(): Promise<void> {
     const abort = new AbortController();
     this.abort = abort;
-    const targets = context?.targets ?? [];
-    this.history.push({ role: "user", content: (context ? `${prompt}\n\n${context.text}` : prompt) + TOOLS_REMINDER });
-    this.post({ type: "userMessage", text: prompt, contextLabel: context?.label });
-
     try {
-      // The model may answer with a ```tool block: run the tools, send the results, ask again.
+      const system = await this.systemPrompt();
       for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-        const reply = await this.streamReply(targets, abort);
-        if (reply === null) return; // stopped or failed
+        const reply = await this.streamReply(system, abort);
+        if (reply === null) return;
         const calls = parseToolCalls(reply);
         if (!calls.length) return;
         if (round === MAX_TOOL_ROUNDS) {
@@ -197,224 +336,157 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         }
         const results = await runTools(calls);
         if (abort.signal.aborted) return;
-        this.post({ type: "toolResults", items: results.map((r) => ({ ok: r.ok, label: r.label })) });
-        this.history.push({ role: "user", content: toolResultsMessage(results) });
+        const items = results.map((r) => ({ ok: r.ok, label: r.label }));
+        this.post({ type: "toolResults", items });
+        this.conv.transcript.push({ role: "tools", items });
+        this.conv.history.push({ role: "user", content: toolResultsMessage(results) });
       }
+    } finally {
+      this.abort = undefined;
+      void this.store.save(this.conv);
+    }
+  }
+
+  /** Streams one assistant reply into a new chat message; returns its text, or null if stopped/failed. */
+  private async streamReply(system: string, abort: AbortController): Promise<string | null> {
+    const msgId = ++this.msgCounter;
+    this.turnTargets.set(msgId, this.lastTargets);
+    const model = this.config("model", "") || undefined;
+    const modelLabel = model ?? this.loadedModel ?? "";
+    this.post({ type: "assistantStart", id: msgId, model: modelLabel });
+    const started = Date.now();
+    let tokens = 0;
+    let reply = "";
+    try {
+      await this.getClient().chatStream(this.conv.history, {
+        model,
+        systemPrompt: system,
+        signal: abort.signal,
+        onToken: (text) => {
+          reply += text;
+          tokens++;
+          this.post({ type: "token", text });
+        },
+      });
+      const stats = { ms: Date.now() - started, tokens };
+      this.conv.history.push({ role: "assistant", content: reply });
+      this.conv.transcript.push({ role: "assistant", text: reply, model: modelLabel, id: msgId, stats });
+      this.post({ type: "assistantEnd", stats });
+      return reply;
+    } catch (err) {
+      const stats = { ms: Date.now() - started, tokens };
+      if (abort.signal.aborted) {
+        if (reply) {
+          this.conv.history.push({ role: "assistant", content: reply });
+          this.conv.transcript.push({ role: "assistant", text: reply, model: modelLabel, id: msgId, stats });
+        }
+        this.post({ type: "assistantEnd", stopped: true, stats });
+      } else {
+        this.post({ type: "assistantEnd", failed: true });
+        this.post({ type: "error", message: (err as Error).message });
+      }
+      return null;
+    }
+  }
+
+  // ---------------------------------------------------------------- the commit task
+
+  /** /commit: the Jarvis commit task, shown in the chat and written to the Source Control box. */
+  private async commit(): Promise<void> {
+    if (this.abort) {
+      this.post({ type: "error", message: "Jarvis is still answering — stop it first." });
+      return;
+    }
+    const abort = new AbortController();
+    this.abort = abort;
+    const msgId = ++this.msgCounter;
+    const model = this.config("model", "") || undefined;
+    this.post({ type: "userMessage", text: "/commit" });
+    this.post({ type: "assistantStart", id: msgId, model: `${model ?? this.loadedModel ?? ""} · commit task` });
+    const started = Date.now();
+    let tokens = 0;
+    try {
+      const result = await generateCommitMessage(this.getClient(), this.extensionUri, {
+        model,
+        signal: abort.signal,
+        onToken: (text) => {
+          tokens++;
+          this.post({ type: "token", text });
+        },
+      });
+      result.repo.inputBox.value = result.message;
+      this.post({ type: "assistantEnd", stats: { ms: Date.now() - started, tokens } });
+      this.post({
+        type: "toolResults",
+        items: [{ ok: true, label: `Written to the Source Control message box (${result.staged ? "staged changes" : "nothing staged: all changes"})` }],
+      });
+    } catch (err) {
+      this.post({ type: "assistantEnd", failed: !abort.signal.aborted, stopped: abort.signal.aborted });
+      if (!abort.signal.aborted) this.post({ type: "error", message: `Commit message: ${(err as Error).message}` });
     } finally {
       this.abort = undefined;
     }
   }
 
-  /** Streams one assistant reply into a new chat message; returns its text, or null if stopped/failed. */
-  private async streamReply(targets: EditTarget[], abort: AbortController): Promise<string | null> {
-    const msgId = ++this.msgCounter;
-    this.turnTargets.set(msgId, targets);
-    this.post({ type: "assistantStart", id: msgId });
-    const model = vscode.workspace.getConfiguration("jarvis").get<string>("model", "") || undefined;
-    let reply = "";
-    try {
-      await this.getClient().chatStream(this.history, {
-        model,
-        systemPrompt: SYSTEM_PROMPT,
-        signal: abort.signal,
-        onToken: (text) => {
-          reply += text;
-          this.post({ type: "token", text });
-        },
-      });
-      this.history.push({ role: "assistant", content: reply });
-      this.post({ type: "assistantEnd" });
-      return reply;
-    } catch (err) {
-      if (abort.signal.aborted) {
-        // Keep what arrived so the conversation stays coherent.
-        if (reply) this.history.push({ role: "assistant", content: reply });
-        this.post({ type: "assistantEnd", stopped: true });
-      } else {
-        this.post({ type: "assistantEnd", failed: true });
-        this.post({ type: "error", message: (err as Error).message });
-      }
-      // Drop a trailing user message without an answer, so the next send starts clean.
-      if (this.history.at(-1)?.role === "user") this.history.pop();
-      return null;
-    }
-  }
-
-  // ---------- applying code blocks ----------
-
-  private async apply(msgId: number, block: number, info: string, code: string): Promise<void> {
-    try {
-      if (isPatch(code)) {
-        await this.applyPatch(msgId, block, info, code);
-        return;
-      }
-      const resolved = await this.resolveTarget(msgId, info, code);
-      if (!resolved) return;
-      const applied = await this.proposals.propose(resolved.target, code, resolved.isNew);
-      this.post({ type: "applied", msgId, block, ok: applied });
-    } catch (err) {
-      this.post({ type: "error", message: `Could not apply: ${(err as Error).message}` });
-    }
-  }
-
-  /** A SEARCH/REPLACE block: patch the file's current text, then show the diff. */
-  private async applyPatch(msgId: number, block: number, info: string, code: string): Promise<void> {
-    const fence = parseFenceInfo(info);
-    let uri: vscode.Uri | undefined;
-    if (fence.path) {
-      const found = await resolvePath(fence.path);
-      if (!found?.exists) {
-        this.post({ type: "applied", msgId, block, ok: false });
-        this.post({ type: "error", message: `Patch: can't find ${fence.path} in the workspace.` });
-        return;
-      }
-      uri = found.uri;
-    } else {
-      const files = [...new Map((this.turnTargets.get(msgId) ?? []).map((t) => [t.uri.toString(), t.uri])).values()];
-      if (files.length === 1) uri = files[0];
-      else uri = (await this.pickTarget((this.turnTargets.get(msgId) ?? []).map((t) => ({ uri: t.uri }))))?.target.uri;
-    }
-    if (!uri) {
-      this.post({ type: "applied", msgId, block, ok: false });
-      return;
-    }
-    const doc = await vscode.workspace.openTextDocument(uri);
-    const result = applyPatchText(doc.getText(), parsePatch(code));
-    if (!result.applied) {
-      this.post({ type: "applied", msgId, block, ok: false });
-      this.post({ type: "error", message: `Patch for ${relPath(uri)} not applied:\n${result.errors.join("\n")}` });
-      return;
-    }
-    if (result.errors.length) {
-      this.post({
-        type: "error",
-        message: `Patch for ${relPath(uri)}: ${result.applied} change(s) ready, ${result.errors.length} skipped:\n${result.errors.join("\n")}`,
-      });
-    }
-    const applied = await this.proposals.proposeText({ uri }, result.text);
-    this.post({ type: "applied", msgId, block, ok: applied });
-  }
-
-  private async resolveTarget(
-    msgId: number,
-    info: string,
-    code: string,
-  ): Promise<{ target: EditTarget; isNew: boolean } | undefined> {
-    const fence = parseFenceInfo(info);
-    const turn = this.turnTargets.get(msgId) ?? [];
-
-    if (fence.path) {
-      const found = await resolvePath(fence.path);
-      if (!found) {
-        void vscode.window.showErrorMessage(`Jarvis: can't find ${fence.path} (no workspace folder open).`);
-        return undefined;
-      }
-      if (fence.startLine) {
-        const start = fence.startLine - 1;
-        return { target: { uri: found.uri, range: { start, end: (fence.endLine ?? fence.startLine) - 1 } }, isNew: false };
-      }
-      // A path without lines, for a file sent as a selection: if the block is about the size of the
-      // selection, the model most likely rewrote only those lines.
-      const sel = turn.find((t) => t.uri.toString() === found.uri.toString() && t.range);
-      if (sel?.range && found.exists) {
-        const selLines = sel.range.end - sel.range.start + 1;
-        const doc = await vscode.workspace.openTextDocument(found.uri);
-        const codeLines = code.split("\n").length;
-        if (codeLines < doc.lineCount * 0.6 && codeLines <= selLines * 3 + 5) return { target: sel, isNew: false };
-      }
-      return { target: { uri: found.uri }, isNew: !found.exists };
-    }
-
-    if (turn.length === 1) return { target: turn[0], isNew: false };
-    return this.pickTarget(turn);
-  }
-
-  /** Asks where a code block without a path should go. */
-  private async pickTarget(turn: EditTarget[]): Promise<{ target: EditTarget; isNew: boolean } | undefined> {
-    type Item = vscode.QuickPickItem & { target: EditTarget };
-    const items: Item[] = turn.map((t) => ({
-      label: t.range ? `$(selection) ${relPath(t.uri)}:${t.range.start + 1}-${t.range.end + 1}` : `$(file) ${relPath(t.uri)}`,
-      description: t.range ? "replace these lines" : "replace the whole file",
-      target: t,
-    }));
-    const editor = vscode.window.activeTextEditor ?? vscode.window.visibleTextEditors[0];
-    if (editor) {
-      const doc = editor.document;
-      if (!editor.selection.isEmpty) {
-        const { start, end } = editor.selection;
-        items.push({
-          label: `$(selection) ${relPath(doc.uri)}:${start.line + 1}-${end.line + 1}`,
-          description: "current selection",
-          target: { uri: doc.uri, range: { start: start.line, end: end.line } },
-        });
-      }
-      if (!items.some((i) => !i.target.range && i.target.uri.toString() === doc.uri.toString())) {
-        items.push({ label: `$(file) ${relPath(doc.uri)}`, description: "active editor, whole file", target: { uri: doc.uri } });
-      }
-    }
-    if (!items.length) {
-      void vscode.window.showWarningMessage("Jarvis: open a file to apply this code to.");
-      return undefined;
-    }
-    const pick = await vscode.window.showQuickPick(items, { title: "Apply Jarvis code to…" });
-    return pick ? { target: pick.target, isNew: false } : undefined;
-  }
-
-  private async insert(msgId: number, block: number, code: string): Promise<void> {
-    const editor = vscode.window.activeTextEditor ?? vscode.window.visibleTextEditors[0];
-    if (!editor) {
-      void vscode.window.showWarningMessage("Jarvis: open a file to insert the code into.");
-      return;
-    }
-    const ok = await editor.edit((eb) => {
-      for (const sel of editor.selections) eb.replace(sel, code);
-    });
-    this.post({ type: "applied", msgId, block, ok, inserted: true });
-    if (ok) await vscode.window.showTextDocument(editor.document, editor.viewColumn);
-  }
+  // ---------------------------------------------------------------- html
 
   private html(webview: vscode.Webview): string {
-    const media = (file: string) => webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, "media", file));
+    const uri = (...p: string[]) => webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, ...p));
     const nonce = Array.from({ length: 32 }, () => Math.floor(Math.random() * 36).toString(36)).join("");
+    const suggestion = (title: string, sub: string, prompt: string, mode: string) =>
+      `<button data-prompt="${prompt}" data-mode="${mode}">${title}<span>${sub}</span></button>`;
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+        content="default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="${media("chat.css")}">
+  <link rel="stylesheet" href="${uri("media", "chat.css")}">
   <title>Jarvis</title>
 </head>
 <body>
   <header class="toolbar">
     <span id="status" class="dot" title="Checking server…"></span>
     <select id="model" title="Model"></select>
-    <button id="refresh" class="icon" title="Reload models">⟳</button>
+    <select id="persona" title="Persona (system prompt from the Jarvis server)"></select>
+    <button id="refresh" class="icon" title="Reload models and personas">⟳</button>
+    <button id="history" class="icon" title="Conversations">☰</button>
+    <button id="newChat" class="icon" title="New chat">＋</button>
   </header>
   <main id="messages">
-    <div id="empty" class="empty">
-      <p><strong>Jarvis</strong> is ready.</p>
-      <p>Ask anything, or select code and run <em>Jarvis: Explain Selection</em>.</p>
-      <p>Pick a context below and ask for a change: code blocks get an <em>Apply</em> button that shows a diff first.</p>
-      <p>Jarvis can also read your workspace on its own (list folders, read files, search, grep).</p>
+    <div id="welcome" class="welcome">
+      <svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21"/></svg>
+      <h2>Jarvis</h2>
+      <p>Your models, running on your Brain Server.</p>
+      <div class="suggestions">
+        ${suggestion("Explain this file", "or the selected lines", "Explain what this code does.", "active")}
+        ${suggestion("Find bugs", "and propose fixes as patches", "/fix", "active")}
+        ${suggestion("Add documentation", "docstrings / comments, as patches", "/doc", "active")}
+        ${suggestion("Tour this project", "Jarvis reads the workspace itself", "Give me a short tour of this project: what it does, its structure and the main files.", "none")}
+        ${suggestion("Write a commit message", "Jarvis commit task on your changes", "/commit", "none")}
+      </div>
+      <p class="hint">Type <kbd>/</kbd> for commands · paste images for vision models (👁)</p>
     </div>
   </main>
   <footer class="composer">
-    <label class="ctx">Context
-      <select id="contextMode">
-        <option value="none">None</option>
-        <option value="active">Active file / selection</option>
-        <option value="visible">Visible editors</option>
-      </select>
-    </label>
-    <textarea id="input" rows="3" placeholder="Ask Jarvis…  (Enter to send, Shift+Enter for a new line)"></textarea>
-    <div class="actions">
-      <button id="send">Send</button>
-      <button id="stop" class="secondary" hidden>Stop</button>
+    <div id="slashMenu" class="slash-menu" hidden></div>
+    <div class="composer-box">
+      <div id="attachments" class="attachments" hidden></div>
+      <textarea id="input" rows="1" placeholder="Ask Jarvis… ( / for commands )"></textarea>
+      <div class="composer-row">
+        <select id="contextMode" title="What is sent with your message">
+          <option value="none">No context</option>
+          <option value="active">Active file / selection</option>
+          <option value="visible">Visible editors</option>
+        </select>
+        <span id="contextChip"></span>
+        <button id="send" title="Send (Enter)">Send</button>
+        <button id="stop" class="secondary" title="Stop" hidden>Stop</button>
+      </div>
     </div>
   </footer>
-  <script nonce="${nonce}" src="${media("chat.js")}"></script>
+  <script nonce="${nonce}" src="${uri("dist", "webview.js")}"></script>
 </body>
 </html>`;
   }

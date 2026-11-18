@@ -3,16 +3,30 @@
 Chat with your [JARVIS AI](https://github.com/tugapse/ai) Brain Server from VS Code.
 The extension is just another client of `ai server`, like jarvis-web.
 
-## Features (v0.3)
+## Features (v0.4)
 
-- **Status bar:** `Jarvis ✓` / `Jarvis ✗`, checking `GET /api/health` every 30 s. Click it to open the chat.
-- **Chat panel** (Jarvis icon in the Activity Bar): streaming answers, Markdown, code blocks with Copy, a Stop button, New Chat.
-- **Model picker:** loadable configs from `GET /api/v1/model-configs`. "Server default" means whatever model the server has loaded.
-- **Editor context:** *None*, *Active file / selection* (the selection, or the whole file if nothing is selected) or *Visible editors* (every editor shown in split views).
-- **Apply code to files:** finished replies get **Apply** / **Insert** / **Copy** on each code block. *Apply* opens a diff of the file against Jarvis's version; accept with the ✓ in the diff title bar (or the notification), reject with ✗. Changes are applied unsaved, so Ctrl+Z undoes them. Jarvis is asked to put the target in the fence (```` ```ts src/app.ts:10-20 ````); without one, the block goes to the context it was given, or you pick the file. *Insert* puts the code at the cursor / over the selection.
-- **Patches instead of whole files:** for existing files Jarvis answers with SEARCH/REPLACE blocks (```` ```patch src/utils.py ````), the same idea as the `patch_file` tool of the ai project. *Apply* patches the file's current text (exact match first, then ignoring indentation; each SEARCH must be unique) and shows the diff. Changes that don't match are listed; the rest still apply.
-- **Reads your workspace on its own (read-only):** `list_dir`, `read_file`, `smart_search` (regex in file names and contents) and `grep_file`. Jarvis asks with a ```` ```tool ```` block; the extension runs it inside the workspace (never outside it), shows what it read, and sends the results back. Up to 8 rounds per question.
-- **Commands** (editor right-click menu or Command Palette): `Jarvis: Explain Selection`, `Ask Jarvis…`, `Jarvis: Check Server Connection`.
+**Chat**
+- Streaming answers with Markdown (tables, quotes, task lists), syntax-highlighted code in your theme's colours, collapsible `<think>` blocks.
+- Each reply shows the model, time and ≈tokens/s; **Copy** the whole reply, **↻ Regenerate** the last one, **Stop** at any time.
+- **Context** picker with a live chip of what will be sent: *No context*, *Active file / selection*, *Visible editors*.
+- **Slash commands** (type `/`): `/explain`, `/fix`, `/doc`, `/tests`, `/review` (with the active context), `/commit`, `/new`.
+- **Personas:** pick any system prompt of your Jarvis server (`system-prompt/...`); the tool and edit rules are always added.
+- **Images:** paste a picture into the input for models with vision (marked 👁 in the model list).
+- **Conversations** are saved per workspace: ☰ (or *Jarvis: Show Conversations*) to continue or delete one.
+
+**Changing code**
+- Finished replies get **Apply** / **Insert** / **Copy** on each code block. *Apply* opens a diff; accept with ✓ in the diff title bar (or the notification), reject with ✗. Changes are applied unsaved (Ctrl+Z undoes them).
+- For existing files Jarvis answers with SEARCH/REPLACE **patches** (```` ```patch src/utils.py ````), like the `patch_file` tool of the ai project: exact match first, then ignoring indentation; changes that don't match are listed and the rest still apply.
+- A block with a path and lines (```` ```ts src/app.ts:10-20 ````) replaces those lines; a new path creates the file.
+
+**Reading the workspace (read-only)**
+- Jarvis calls `list_dir`, `read_file`, `smart_search` (regex in names and contents) and `grep_file` on its own; the extension runs them inside the workspace only and shows what was read. Up to 8 rounds per question.
+
+**Jarvis tasks**
+- **Commit message:** the Jarvis (robot) button in the Source Control title bar (or `/commit`) runs the Jarvis `commit` task on the staged changes (all changes if nothing is staged) and writes the message into the commit box. It uses your `~/Ai/user/task/commit.md` (or `$AI_ASSISTANT_DIRECTORY`) and falls back to the template bundled from the ai project.
+
+**Status bar**
+- `Jarvis ✓ 37%`: server health and how full the context of the last request was (`/api/v1/stats`). Click to open the chat.
 
 ## Settings
 
@@ -20,6 +34,7 @@ The extension is just another client of `ai server`, like jarvis-web.
 |---|---|---|
 | `jarvis.serverUrl` | `http://localhost:9999` | Brain Server URL, e.g. `http://server-x:9999` |
 | `jarvis.model` | `""` | Model config key (empty = server default) |
+| `jarvis.persona` | `""` | Server system prompt used as persona, e.g. `system-prompt/agents/jarvis` |
 | `jarvis.healthIntervalSeconds` | `30` | Status bar check interval |
 
 The machine running VS Code must be in the server's `SERVER_TRUSTED_NETWORKS`. LAN and Tailscale ranges are trusted by default.
@@ -31,5 +46,5 @@ npm install
 npm run build        # or: npm run watch
 # F5 in VS Code → "Run Jarvis Extension"
 npm run package      # → jarvis-vscode-<version>.vsix
-code --install-extension jarvis-vscode-0.3.0.vsix
+code --install-extension jarvis-vscode-0.4.0.vsix
 ```
