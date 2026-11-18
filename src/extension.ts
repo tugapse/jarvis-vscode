@@ -1,14 +1,22 @@
+import * as crypto from "crypto";
 import * as vscode from "vscode";
 import { JarvisClient } from "./api/client";
 import { ChatViewProvider } from "./chat/ChatViewProvider";
 import { generateCommitMessage, pickRepository } from "./commit";
 import { selectionContext } from "./context";
 import { EditProposals } from "./edits";
-import { ConversationStore } from "./history";
+import { ConversationStore, TASKS_SESSION } from "./history";
 
 export function activate(context: vscode.ExtensionContext): void {
   const config = () => vscode.workspace.getConfiguration("jarvis");
-  const getClient = () => new JarvisClient(config().get<string>("serverUrl", "http://localhost:9999"));
+  // A persistent id sent as the jarvis_client cookie, like the web UI: the server tags the sessions
+  // this extension creates with it and lists them back (all of them only for paired devices).
+  let clientId = context.globalState.get<string>("jarvis.clientId");
+  if (!clientId) {
+    clientId = `vscode-${crypto.randomUUID()}`;
+    void context.globalState.update("jarvis.clientId", clientId);
+  }
+  const getClient = () => new JarvisClient(config().get<string>("serverUrl", "http://localhost:9999"), clientId);
 
   const proposals = new EditProposals();
   const store = new ConversationStore(context.workspaceState);
@@ -88,6 +96,7 @@ export function activate(context: vscode.ExtensionContext): void {
           const result = await generateCommitMessage(getClient(), context.extensionUri, {
             repo,
             model: config().get<string>("model", "") || undefined,
+            session: TASKS_SESSION,
             signal: abort.signal,
             onToken: (text) => {
               streamed += text;

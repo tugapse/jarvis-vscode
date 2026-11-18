@@ -2,7 +2,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import * as vscode from "vscode";
-import { JarvisClient } from "./api/client";
+import { JarvisClient, SessionRef } from "./api/client";
 
 // The Jarvis `commit` task: the same template `git diff --staged | ai -t commit` uses.
 // Template: <AI dir>/user/task/commit.md (your copy) or the one bundled from the ai project.
@@ -66,7 +66,7 @@ export interface CommitResult {
 export async function generateCommitMessage(
   client: JarvisClient,
   extensionUri: vscode.Uri,
-  opts: { repo?: GitRepository; model?: string; signal?: AbortSignal; onToken?: (text: string) => void },
+  opts: { repo?: GitRepository; model?: string; session?: SessionRef; signal?: AbortSignal; onToken?: (text: string) => void },
 ): Promise<CommitResult> {
   const repo = opts.repo ?? pickRepository();
   if (!repo) throw new Error("no Git repository is open (is the Git extension enabled?)");
@@ -90,6 +90,7 @@ export async function generateCommitMessage(
 
   const message = await client.chatStream([{ role: "user", content: `${template.text.trimEnd()}\n${diff}` }], {
     model: opts.model,
+    session: opts.session,
     systemPrompt: system || undefined,
     signal: opts.signal,
     onToken: opts.onToken ?? (() => undefined),

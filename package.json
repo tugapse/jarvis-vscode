@@ -2,7 +2,7 @@
   "name": "jarvis-vscode",
   "displayName": "Jarvis",
   "description": "Chat with your Jarvis Brain Server from VS Code.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "publisher": "tugapse",
   "license": "MIT",
   "repository": {
@@ -54,7 +54,7 @@
       },
       {
         "command": "jarvis.showHistory",
-        "title": "Show Conversations",
+        "title": "Sessions",
         "category": "Jarvis",
         "icon": "$(history)"
       },

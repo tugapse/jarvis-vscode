@@ -41,8 +41,34 @@ export interface Stats {
   usage_percent: number;
 }
 
+export interface SessionRef {
+  folder: string;
+  id: string;
+  title?: string;
+}
+
+export interface SessionInfo {
+  session_id: string;
+  session_folder: string | null;
+  session_title: string | null;
+  last_updated: string | null;
+  filename: string; // "<folder>/<id>", what GET /api/v1/sessions/{filename} takes
+}
+
+export interface SessionContent {
+  session_id?: string;
+  session_title?: string;
+  session_folder?: string;
+  last_updated?: string;
+  model?: string;
+  system_prompt?: string | null;
+  messages: Array<{ role: string; content: string; images?: string[] }>;
+}
+
 export interface ChatOptions {
   model?: string;
+  /** The server session the turn is saved in (without one it goes to the server's default session). */
+  session?: SessionRef;
   /** Sent as `system_prompt_content`: the server drops `system` messages and uses this instead. */
   systemPrompt?: string;
   signal?: AbortSignal;
@@ -57,7 +83,14 @@ export class JarvisApiError extends Error {
 }
 
 export class JarvisClient {
-  constructor(private readonly baseUrl: string) {}
+  /**
+   * @param clientId sent as the `jarvis_client` cookie, like the web UI: the server tags the sessions
+   *   this client creates with it, and (unpaired) lists only those.
+   */
+  constructor(
+    private readonly baseUrl: string,
+    private readonly clientId?: string,
+  ) {}
 
   private url(path: string): string {
     return this.baseUrl.replace(/\/+$/, "") + path;
@@ -69,9 +102,13 @@ export class JarvisClient {
     if (timeoutMs) signals.push(AbortSignal.timeout(timeoutMs));
     const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
 
+    const headers = new Headers(init.headers);
+    if (this.clientId) headers.set("Cookie", `jarvis_client=${this.clientId}`);
+    headers.set("X-Jarvis-Client", "vscode");
+
     let res: Response;
     try {
-      res = await fetch(this.url(path), { ...init, signal });
+      res = await fetch(this.url(path), { ...init, headers, signal });
     } catch (err) {
       if ((err as Error).name === "AbortError" && init.signal?.aborted) throw err;
       throw new JarvisApiError(
@@ -109,6 +146,18 @@ export class JarvisClient {
     return obj.content ?? "";
   }
 
+  /** Sessions this client can see (unpaired: the ones it created). */
+  async sessions(): Promise<SessionInfo[]> {
+    const res = await this.request("/api/v1/sessions", {}, 10000);
+    const body = (await res.json()) as { sessions?: SessionInfo[] };
+    return body.sessions ?? [];
+  }
+
+  async session(filename: string): Promise<SessionContent> {
+    const res = await this.request(`/api/v1/sessions/${filename.split("/").map(encodeURIComponent).join("/")}`, {}, 10000);
+    return (await res.json()) as SessionContent;
+  }
+
   async stats(): Promise<Stats> {
     const res = await this.request("/api/v1/stats", {}, 5000);
     return (await res.json()) as Stats;
@@ -119,6 +168,11 @@ export class JarvisClient {
     const body: Record<string, unknown> = { messages, stream: true };
     if (opts.model) body.model = opts.model;
     if (opts.systemPrompt) body.system_prompt_content = opts.systemPrompt;
+    if (opts.session) {
+      body.session_folder = opts.session.folder;
+      body.session_id = opts.session.id;
+      if (opts.session.title) body.session_title = opts.session.title;
+    }
 
     const res = await this.request("/api/v1/chat/completions", {
       method: "POST",

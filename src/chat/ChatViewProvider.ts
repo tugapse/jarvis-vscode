@@ -1,9 +1,9 @@
 import * as vscode from "vscode";
-import { ChatMessage, JarvisClient } from "../api/client";
+import { ChatMessage, JarvisClient, SessionInfo, SessionRef } from "../api/client";
 import { generateCommitMessage } from "../commit";
 import { ContextMode, EditorContext, contextFor, contextLabels } from "../context";
 import { EditProposals, EditTarget } from "../edits";
-import { Conversation, ConversationStore, TranscriptItem, newConversationId, titleFrom } from "../history";
+import { Conversation, ConversationStore, SESSION_FOLDER, TASKS_SESSION, conversationFromSession, newConversationId, titleFrom } from "../history";
 import { parseToolCalls, runTools, toolResultsMessage } from "../tools";
 import { CodeApplier } from "./apply";
 import { BASE_PROMPT, DEFAULT_SYSTEM_PROMPT, RULES, SLASH_PROMPTS, TOOLS_REMINDER } from "./prompts";
@@ -103,28 +103,57 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.post({ type: "context", ...contextLabels() });
   }
 
+  /** Sessions: the ones on the Jarvis server (created by this extension) merged with local copies. */
   async showHistory(): Promise<void> {
-    type Item = vscode.QuickPickItem & { id?: string; action?: "clear" };
-    const convs = this.store.list();
-    if (!convs.length) {
-      void vscode.window.showInformationMessage("Jarvis: no saved conversations in this workspace yet.");
-      return;
-    }
-    const remove: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon("trash"), tooltip: "Delete" };
+    type Item = vscode.QuickPickItem & { id?: string; action?: "clearLocal" };
     const qp = vscode.window.createQuickPick<Item>();
-    const build = () => [
-      ...this.store.list().map((c) => ({
-        label: (c.id === this.conv.id ? "$(comment-discussion) " : "") + c.title,
-        description: new Date(c.updated).toLocaleString(),
-        detail: `${c.transcript.filter((t) => t.role === "user").length} messages`,
-        id: c.id,
-        buttons: [remove],
-      })),
-      { label: "$(clear-all) Delete all conversations", action: "clear" as const },
-    ];
+    qp.title = "Jarvis sessions";
+    qp.placeholder = "Pick a session to continue";
+    qp.matchOnDetail = true;
+    qp.busy = true;
+    qp.show();
+
+    let server: SessionInfo[] = [];
+    let offline = false;
+    try {
+      server = (await this.getClient().sessions()).filter((s) => s.session_folder === SESSION_FOLDER);
+    } catch {
+      offline = true;
+    }
+    const removeLocal: vscode.QuickInputButton = {
+      iconPath: new vscode.ThemeIcon("trash"),
+      tooltip: "Delete the local copy (deleting on the server needs a paired device)",
+    };
+    const build = (): Item[] => {
+      const local = new Map(this.store.list().map((c) => [c.id, c]));
+      const remote = new Map(server.map((s) => [s.session_id, s]));
+      const ids = [...new Set([...local.keys(), ...remote.keys()])];
+      const when = (id: string) => {
+        const l = local.get(id)?.updated ?? 0;
+        const r = Date.parse(remote.get(id)?.last_updated ?? "") || 0;
+        return Math.max(l, r);
+      };
+      ids.sort((a, b) => when(b) - when(a));
+      const items: Item[] = ids.map((id) => {
+        const l = local.get(id);
+        const r = remote.get(id);
+        const where = r && l ? "$(cloud) server + this workspace" : r ? "$(cloud) server" : offline ? "$(device-desktop) this workspace (server offline)" : "$(device-desktop) only in this workspace";
+        const count = l ? `${l.transcript.filter((t) => t.role === "user").length} messages · ` : "";
+        return {
+          label: (id === this.conv.id ? "$(comment-discussion) " : "") + (l?.title || r?.session_title || id),
+          description: new Date(when(id)).toLocaleString(),
+          detail: count + where,
+          id,
+          buttons: l ? [removeLocal] : [],
+        };
+      });
+      if (this.store.list().length) items.push({ label: "$(clear-all) Delete all local copies", action: "clearLocal" });
+      return items;
+    };
     qp.items = build();
-    qp.title = "Jarvis conversations";
-    qp.placeholder = "Pick a conversation to continue";
+    qp.busy = false;
+    if (!qp.items.length) qp.placeholder = "No sessions yet — start a chat and it is saved on the Jarvis server";
+
     qp.onDidTriggerItemButton(async (e) => {
       if (e.item.id) await this.store.remove(e.item.id);
       qp.items = build();
@@ -132,20 +161,33 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     qp.onDidAccept(async () => {
       const item = qp.selectedItems[0];
       qp.hide();
-      if (item?.action === "clear") {
-        const ok = await vscode.window.showWarningMessage("Delete all Jarvis conversations of this workspace?", { modal: true }, "Delete");
+      if (item?.action === "clearLocal") {
+        const ok = await vscode.window.showWarningMessage(
+          "Delete the local copies of all Jarvis sessions of this workspace? The server keeps its copies.",
+          { modal: true },
+          "Delete",
+        );
         if (ok) await this.store.clear();
       } else if (item?.id) {
-        this.restore(item.id);
+        await this.restore(item.id);
       }
     });
     qp.onDidHide(() => qp.dispose());
-    qp.show();
   }
 
-  private restore(id: string): void {
-    const conv = this.store.get(id);
-    if (!conv) return;
+  /** Continues a session: the local copy if there is one, else rebuilt from the server. */
+  private async restore(id: string): Promise<void> {
+    let conv = this.store.get(id);
+    if (!conv) {
+      try {
+        const content = await this.getClient().session(`${SESSION_FOLDER}/${id}`);
+        conv = conversationFromSession(id, content, TOOLS_REMINDER);
+        await this.store.save(conv);
+      } catch (err) {
+        this.post({ type: "error", message: `Could not load the session: ${(err as Error).message}` });
+        return;
+      }
+    }
     this.abort?.abort();
     this.conv = { ...conv, history: [...conv.history], transcript: [...conv.transcript] };
     this.turnTargets.clear();
@@ -156,7 +198,12 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     }
     this.lastTargets = [];
     this.msgCounter = Math.max(this.msgCounter, ...this.conv.transcript.map((t) => (t.role === "assistant" ? t.id ?? 0 : 0)));
-    this.post({ type: "restore", items: this.conv.transcript });
+    await vscode.commands.executeCommand(`${ChatViewProvider.viewId}.focus`);
+    this.whenReady(() => this.post({ type: "restore", items: this.conv.transcript }));
+  }
+
+  private session(): SessionRef {
+    return { folder: SESSION_FOLDER, id: this.conv.id, title: this.conv.title };
   }
 
   private emptyConversation(): Conversation {
@@ -369,6 +416,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     try {
       await this.getClient().chatStream(this.conv.history, {
         model,
+        session: this.session(),
         systemPrompt: system,
         signal: abort.signal,
         onToken: (text) => {
@@ -417,6 +465,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     try {
       const result = await generateCommitMessage(this.getClient(), this.extensionUri, {
         model,
+        session: TASKS_SESSION,
         signal: abort.signal,
         onToken: (text) => {
           tokens++;

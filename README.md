@@ -3,7 +3,7 @@
 Chat with your [JARVIS AI](https://github.com/tugapse/ai) Brain Server from VS Code.
 The extension is just another client of `ai server`, like jarvis-web.
 
-## Features (v0.4)
+## Features (v0.5)
 
 **Chat**
 - Streaming answers with Markdown (tables, quotes, task lists), syntax-highlighted code in your theme's colours, collapsible `<think>` blocks.
@@ -12,7 +12,7 @@ The extension is just another client of `ai server`, like jarvis-web.
 - **Slash commands** (type `/`): `/explain`, `/fix`, `/doc`, `/tests`, `/review` (with the active context), `/commit`, `/new`.
 - **Below the input:** three small selectors — *context* (📄), *model* (with the server status dot; *⟳ Reload list* at the end) and *persona* (👤: any system prompt of your Jarvis server; the tool and edit rules are always added). Long names are grouped by folder.
 - **Images:** paste a picture into the input for models with vision (marked 👁 in the model list).
-- **Conversations** are saved per workspace: ☰ (or *Jarvis: Show Conversations*) to continue or delete one.
+- **Sessions on the Jarvis server:** every chat is saved as a server session (folder `vscode`), like the web UI does, identified by this extension's own client id. *Jarvis: Sessions* (history icon in the panel title) lists them together with the local copies; picking one continues it, also from another VS Code window. Unpaired, the server shows the extension only its own sessions; deleting on the server needs a paired device (phase 3), so the trash button removes the local copy only. Commit-task runs go to `vscode/tasks/commit`.
 
 **Changing code**
 - Finished replies get **Apply** / **Insert** / **Copy** on each code block. *Apply* opens a diff; accept with ✓ in the diff title bar (or the notification), reject with ✗. Changes are applied unsaved (Ctrl+Z undoes them).
@@ -46,5 +46,5 @@ npm install
 npm run build        # or: npm run watch
 # F5 in VS Code → "Run Jarvis Extension"
 npm run package      # → jarvis-vscode-<version>.vsix
-code --install-extension jarvis-vscode-0.4.1.vsix
+code --install-extension jarvis-vscode-0.5.0.vsix
 ```
