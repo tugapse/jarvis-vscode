@@ -300,14 +300,53 @@ function fmtStats(/** @type {any} */ s) {
   return parts.join(" · ");
 }
 
+// ---------------------------------------------------------------- selects
+
+const RELOAD = "__reload__";
+
+/** "other/gemma/gemma4-gguf" → "gemma4-gguf" */
+function shortName(/** @type {string} */ key) {
+  return key.split("/").pop() || key;
+}
+
+/**
+ * Fills a select: `top` options first, then the rest grouped by folder ("agents/x" → group "agents",
+ * option "x"). Labels stay short so the pill below the input stays small.
+ */
+function fillGrouped(/** @type {HTMLSelectElement} */ sel, /** @type {{value:string,label:string}[]} */ top, /** @type {{value:string,label:string}[]} */ items) {
+  sel.innerHTML = "";
+  for (const t of top) sel.appendChild(new Option(t.label, t.value));
+  /** @type {Map<string, HTMLOptGroupElement>} */
+  const groups = new Map();
+  for (const item of items) {
+    const parts = item.label.split("/");
+    const name = parts.pop() || item.label;
+    const group = parts.join("/");
+    const opt = new Option(name, item.value);
+    opt.title = item.value;
+    if (!group) {
+      sel.appendChild(opt);
+      continue;
+    }
+    let g = groups.get(group);
+    if (!g) {
+      g = document.createElement("optgroup");
+      g.label = group;
+      groups.set(group, g);
+    }
+    g.appendChild(opt);
+  }
+  [...groups.values()].sort((a, b) => a.label.localeCompare(b.label)).forEach((g) => sel.appendChild(g));
+}
+
 // ---------------------------------------------------------------- composer
 
 function updateChip() {
   const mode = contextMode.value;
-  const label = mode === "none" ? "No context" : (mode === "active" ? contextLabels.active : contextLabels.visible) || "No open file";
-  contextChip.textContent = label;
-  contextChip.title = mode === "none" ? "Nothing from the editor is sent" : `Sent with your message: ${label}`;
-  contextChip.classList.toggle("off", mode === "none" || label === "No open file");
+  const label = mode === "active" ? contextLabels.active : mode === "visible" ? contextLabels.visible : null;
+  contextChip.textContent = label || "";
+  $("contextLine").hidden = !label;
+  $("contextLine").title = label ? `Sent with your message: ${label}` : "";
 }
 
 function autoGrow() {
@@ -365,9 +404,6 @@ function pickSlash(/** @type {string} */ cmd) {
 
 sendBtn.addEventListener("click", () => send());
 stopBtn.addEventListener("click", () => vscode.postMessage({ type: "stop" }));
-$("refresh").addEventListener("click", () => vscode.postMessage({ type: "refreshModels" }));
-$("newChat").addEventListener("click", () => vscode.postMessage({ type: "newChat" }));
-$("history").addEventListener("click", () => vscode.postMessage({ type: "history" }));
 
 input.addEventListener("input", () => {
   autoGrow();
@@ -436,7 +472,16 @@ contextMode.addEventListener("change", () => {
   vscode.setState({ ...(vscode.getState() || {}), contextMode: contextMode.value });
   updateChip();
 });
-modelSel.addEventListener("change", () => vscode.postMessage({ type: "setModel", model: modelSel.value }));
+let modelValue = "";
+modelSel.addEventListener("change", () => {
+  if (modelSel.value === RELOAD) {
+    modelSel.value = modelValue;
+    vscode.postMessage({ type: "refreshModels" });
+    return;
+  }
+  modelValue = modelSel.value;
+  vscode.postMessage({ type: "setModel", model: modelSel.value });
+});
 personaSel.addEventListener("change", () => vscode.postMessage({ type: "setPersona", persona: personaSel.value }));
 
 welcome.addEventListener("click", (/** @type {MouseEvent} */ e) => {
@@ -486,37 +531,29 @@ function copy(/** @type {string} */ text, /** @type {HTMLElement} */ btn) {
 function handle(/** @type {any} */ msg) {
   switch (msg.type) {
     case "models": {
-      modelSel.innerHTML = "";
-      const def = document.createElement("option");
-      def.value = "";
-      def.textContent = msg.loaded ? `Server default (${msg.loaded})` : "Server default";
-      modelSel.appendChild(def);
-      for (const key of msg.models) {
-        const opt = document.createElement("option");
-        opt.value = key;
-        opt.textContent = key + (msg.vision?.includes(key) ? "  👁" : "");
-        modelSel.appendChild(opt);
-      }
-      if (msg.selected && !msg.models.includes(msg.selected)) {
-        const opt = document.createElement("option");
-        opt.value = msg.selected;
-        opt.textContent = `${msg.selected} (not on server)`;
-        modelSel.appendChild(opt);
-      }
-      modelSel.value = msg.selected || "";
-      modelSel.title = msg.error || "Model";
+      const vision = new Set(msg.vision || []);
+      const items = msg.models.map((/** @type {string} */ key) => ({ value: key, label: key + (vision.has(key) ? " 👁" : "") }));
+      if (msg.selected && !msg.models.includes(msg.selected)) items.push({ value: msg.selected, label: `${msg.selected} (not on server)` });
+      const def = msg.loaded ? `Default · ${shortName(msg.loaded)}` : msg.error ? "Server offline" : "Server default";
+      fillGrouped(modelSel, [{ value: "", label: def }], items);
+      const reload = document.createElement("option");
+      reload.value = RELOAD;
+      reload.textContent = "⟳ Reload list";
+      modelSel.appendChild(reload);
+      modelSel.value = modelValue = msg.selected || "";
+      modelSel.parentElement.title = msg.error ? `Model — ${msg.error}` : `Model on the Brain Server${msg.loaded ? ` (loaded: ${msg.loaded})` : ""}`;
       visionModel = !!msg.selectedVision;
       break;
     }
     case "vision":
       visionModel = !!msg.enabled;
       break;
-    case "personas":
-      personaSel.innerHTML = msg.items
-        .map((/** @type {any} */ p) => `<option value="${esc(p.value)}">${esc(p.label)}</option>`)
-        .join("");
+    case "personas": {
+      const [first, ...rest] = msg.items;
+      fillGrouped(personaSel, first ? [first] : [], rest);
       personaSel.value = msg.selected || "";
       break;
+    }
     case "status":
       statusDot.className = `dot ${msg.online ? "online" : "offline"}`;
       statusDot.title = msg.online ? `Online — ${msg.model}` : "Brain Server offline";

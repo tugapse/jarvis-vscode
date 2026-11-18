@@ -23,6 +23,15 @@ type FromWebview =
 
 const MAX_TOOL_ROUNDS = 8;
 
+const svg = (path: string) =>
+  `<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+const ICON = {
+  file: svg('<path d="M9 1.5H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5.5z"/><path d="M9 1.5v4h4"/>'),
+  persona: svg('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>'),
+  send: svg('<path d="M2 8h10M8 3.5 12.5 8 8 12.5"/>'),
+  stop: '<svg class="ico" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor"/></svg>',
+};
+
 export class ChatViewProvider implements vscode.WebviewViewProvider {
   static readonly viewId = "jarvis.chatView";
 
@@ -446,14 +455,6 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   <title>Jarvis</title>
 </head>
 <body>
-  <header class="toolbar">
-    <span id="status" class="dot" title="Checking server…"></span>
-    <select id="model" title="Model"></select>
-    <select id="persona" title="Persona (system prompt from the Jarvis server)"></select>
-    <button id="refresh" class="icon" title="Reload models and personas">⟳</button>
-    <button id="history" class="icon" title="Conversations">☰</button>
-    <button id="newChat" class="icon" title="New chat">＋</button>
-  </header>
   <main id="messages">
     <div id="welcome" class="welcome">
       <svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21"/></svg>
@@ -466,23 +467,32 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         ${suggestion("Tour this project", "Jarvis reads the workspace itself", "Give me a short tour of this project: what it does, its structure and the main files.", "none")}
         ${suggestion("Write a commit message", "Jarvis commit task on your changes", "/commit", "none")}
       </div>
-      <p class="hint">Type <kbd>/</kbd> for commands · paste images for vision models (👁)</p>
+      <p class="hint">Type <kbd>/</kbd> for commands · paste images for vision models (👁)<br>Model and persona are below the input.</p>
     </div>
   </main>
   <footer class="composer">
     <div id="slashMenu" class="slash-menu" hidden></div>
     <div class="composer-box">
+      <div id="contextLine" class="context-line" title="Sent with your message">${ICON.file}<span id="contextChip"></span></div>
       <div id="attachments" class="attachments" hidden></div>
-      <textarea id="input" rows="1" placeholder="Ask Jarvis… ( / for commands )"></textarea>
+      <textarea id="input" rows="1" placeholder="Ask Jarvis…  ( / for commands )"></textarea>
       <div class="composer-row">
-        <select id="contextMode" title="What is sent with your message">
-          <option value="none">No context</option>
-          <option value="active">Active file / selection</option>
-          <option value="visible">Visible editors</option>
-        </select>
-        <span id="contextChip"></span>
-        <button id="send" title="Send (Enter)">Send</button>
-        <button id="stop" class="secondary" title="Stop" hidden>Stop</button>
+        <label class="pill" title="Context: what is sent with your message">${ICON.file}
+          <select id="contextMode">
+            <option value="none">No context</option>
+            <option value="active">Active file</option>
+            <option value="visible">Visible editors</option>
+          </select>
+        </label>
+        <label class="pill" title="Model on the Brain Server"><span id="status" class="dot" title="Checking server…"></span>
+          <select id="model"></select>
+        </label>
+        <label class="pill" title="Persona: a system prompt from the Jarvis server">${ICON.persona}
+          <select id="persona"></select>
+        </label>
+        <span class="spacer"></span>
+        <button id="send" class="send" title="Send (Enter)">${ICON.send}</button>
+        <button id="stop" class="send stop" title="Stop" hidden>${ICON.stop}</button>
       </div>
     </div>
   </footer>

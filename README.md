@@ -10,7 +10,7 @@ The extension is just another client of `ai server`, like jarvis-web.
 - Each reply shows the model, time and ≈tokens/s; **Copy** the whole reply, **↻ Regenerate** the last one, **Stop** at any time.
 - **Context** picker with a live chip of what will be sent: *No context*, *Active file / selection*, *Visible editors*.
 - **Slash commands** (type `/`): `/explain`, `/fix`, `/doc`, `/tests`, `/review` (with the active context), `/commit`, `/new`.
-- **Personas:** pick any system prompt of your Jarvis server (`system-prompt/...`); the tool and edit rules are always added.
+- **Below the input:** three small selectors — *context* (📄), *model* (with the server status dot; *⟳ Reload list* at the end) and *persona* (👤: any system prompt of your Jarvis server; the tool and edit rules are always added). Long names are grouped by folder.
 - **Images:** paste a picture into the input for models with vision (marked 👁 in the model list).
 - **Conversations** are saved per workspace: ☰ (or *Jarvis: Show Conversations*) to continue or delete one.
 
@@ -46,5 +46,5 @@ npm install
 npm run build        # or: npm run watch
 # F5 in VS Code → "Run Jarvis Extension"
 npm run package      # → jarvis-vscode-<version>.vsix
-code --install-extension jarvis-vscode-0.4.0.vsix
+code --install-extension jarvis-vscode-0.4.1.vsix
 ```

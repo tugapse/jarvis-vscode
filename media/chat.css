@@ -51,18 +51,6 @@ select {
   min-width: 0;
 }
 
-/* ---------------------------------------------------------------- toolbar */
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border, transparent));
-}
-.toolbar select { flex: 1 1 0; }
-.toolbar #persona { flex: 0 1 34%; }
-
 .dot {
   width: 8px;
   height: 8px;
@@ -336,23 +324,79 @@ details.think .think-body { padding: 4px 0 2px 12px; border-left: 2px solid var(
 .composer-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-top: 2px;
 }
-.composer-row select { max-width: 45%; font-size: 0.9em; }
-#contextChip {
-  flex: 1;
-  font-size: 0.85em;
+.spacer { flex: 1; }
+
+.ico { width: 14px; height: 14px; flex: none; display: block; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px 2px 1px 6px;
+  border-radius: 10px;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+}
+.pill:hover, .pill:focus-within {
   color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.pill select {
+  field-sizing: content;
+  max-width: 130px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  font-size: 0.85em;
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding: 1px 0;
+  cursor: pointer;
+}
+.pill select:focus-visible { outline: none; }
+.pill select option, .pill select optgroup {
+  color: var(--vscode-dropdown-foreground);
+  background: var(--vscode-dropdown-background);
+}
+.pill .dot { width: 7px; height: 7px; margin: 0 1px; }
+
+button.send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border-radius: 5px;
+}
+body:not(.busy) #input:placeholder-shown ~ .composer-row .send:not(.stop) { opacity: 0.6; }
+button.stop {
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+}
+
+.context-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8em;
+  color: var(--vscode-descriptionForeground);
+  padding: 1px 2px 2px;
+  min-width: 0;
+}
+#contextChip {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
+  font-family: var(--vscode-editor-font-family);
 }
-#contextChip::before { content: "📎 "; }
-#contextChip.off { color: var(--vscode-descriptionForeground); }
-#contextChip.off::before { content: ""; }
-.composer-row button { padding: 3px 12px; }
 
 .attachments { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 0; }
 .thumb { position: relative; }
