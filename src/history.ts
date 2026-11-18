@@ -13,6 +13,8 @@ export interface Conversation {
   updated: number;
   history: ChatMessage[]; // what the model sees (without images)
   transcript: TranscriptItem[];
+  /** Session id of the agent runs of this conversation (agent mode continues it). */
+  agentSession?: string;
 }
 
 const KEY = "jarvis.conversations";

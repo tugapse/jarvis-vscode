@@ -82,15 +82,61 @@ export class JarvisApiError extends Error {
   }
 }
 
+export interface PairedDevice {
+  device_id: string;
+  name: string;
+  expires_at: number;
+  token?: string;
+}
+
+export interface Pipeline {
+  name: string;
+  title?: string;
+  description?: string;
+}
+
+export interface AgentRunRequest {
+  prompt: string;
+  pipeline?: string;
+  model?: string;
+  session_id?: string;
+  cwd?: string;
+  on_busy?: "wait" | "fail" | "force";
+}
+
+/** One event of an agent run (SSE). Every event has a `seq`. */
+export interface AgentEvent {
+  type: string; // run, token, message, status, thought, llm_request, tool_call, tool_result, info, error, question, header, permission, permission_answered, done
+  seq?: number;
+  agent?: string | null;
+  text?: string;
+  data?: Record<string, unknown>;
+  run_id?: string;
+  session_id?: string;
+  request_id?: string;
+  tool?: string;
+  params?: unknown;
+  preview?: string[];
+  needs_totp?: boolean;
+  reason?: string;
+  message?: string;
+}
+
 export class JarvisClient {
   /**
    * @param clientId sent as the `jarvis_client` cookie, like the web UI: the server tags the sessions
    *   this client creates with it, and (unpaired) lists only those.
+   * @param token device token from pairing, sent as Bearer: unlocks agents, knowledge and all sessions.
    */
   constructor(
     private readonly baseUrl: string,
     private readonly clientId?: string,
+    private readonly token?: string,
   ) {}
+
+  get paired(): boolean {
+    return !!this.token;
+  }
 
   private url(path: string): string {
     return this.baseUrl.replace(/\/+$/, "") + path;
@@ -105,6 +151,7 @@ export class JarvisClient {
     const headers = new Headers(init.headers);
     if (this.clientId) headers.set("Cookie", `jarvis_client=${this.clientId}`);
     headers.set("X-Jarvis-Client", "vscode");
+    if (this.token) headers.set("Authorization", `Bearer ${this.token}`);
 
     let res: Response;
     try {
@@ -124,6 +171,91 @@ export class JarvisClient {
   async health(): Promise<Health> {
     const res = await this.request("/api/health", {}, 5000);
     return (await res.json()) as Health;
+  }
+
+  /**
+   * Health of the server that runs inference: on a relay, /api/health reports "JARVIS" (no local
+   * model), so ask the Brain Server it relays to for the model that is really loaded.
+   */
+  async brainHealth(): Promise<Health> {
+    const health = await this.health();
+    if (!health.relay) return health;
+    try {
+      return { ...(await new JarvisClient(health.relay).health()), relay: health.relay };
+    } catch {
+      return health;
+    }
+  }
+
+  // ---------------------------------------------------------------- pairing
+
+  async pairStart(deviceName: string): Promise<{ pairing_id: string; expires_in: number }> {
+    const res = await this.request("/api/v1/auth/pair/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device_name: deviceName }),
+    }, 10000);
+    return (await res.json()) as { pairing_id: string; expires_in: number };
+  }
+
+  async pairFinish(pairingId: string, code: string): Promise<PairedDevice> {
+    const res = await this.request("/api/v1/auth/pair/finish", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pairing_id: pairingId, code: code.replace(/\D/g, ""), return_token: true }),
+    }, 10000);
+    return (await res.json()) as PairedDevice;
+  }
+
+  async me(): Promise<PairedDevice> {
+    const res = await this.request("/api/v1/auth/me", {}, 5000);
+    return (await res.json()) as PairedDevice;
+  }
+
+  async logout(): Promise<void> {
+    await this.request("/api/v1/auth/logout", { method: "POST" }, 5000);
+  }
+
+  async revokeDevice(deviceId: string): Promise<void> {
+    await this.request(`/api/v1/auth/devices/${encodeURIComponent(deviceId)}`, { method: "DELETE" }, 5000);
+  }
+
+  // ---------------------------------------------------------------- agents
+
+  async pipelines(): Promise<Pipeline[]> {
+    const res = await this.request("/api/v1/agent/pipelines", {}, 10000);
+    return (await res.json()) as Pipeline[];
+  }
+
+  /** Starts an agent run and yields its events until `done`. Closing the stream does not stop the run. */
+  async *agentRun(body: AgentRunRequest, signal?: AbortSignal): AsyncGenerator<AgentEvent> {
+    const res = await this.request("/api/v1/agent/runs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!res.body) throw new JarvisApiError("Empty response from the Brain Server.");
+    for await (const data of sseData(res.body)) {
+      if (data === "[DONE]") return;
+      try {
+        yield JSON.parse(data) as AgentEvent;
+      } catch {
+        /* not an event */
+      }
+    }
+  }
+
+  async answerPermission(runId: string, requestId: string, decision: "yes" | "no" | "always"): Promise<void> {
+    await this.request(`/api/v1/agent/runs/${encodeURIComponent(runId)}/permission`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ request_id: requestId, decision }),
+    }, 10000);
+  }
+
+  async cancelRun(runId: string): Promise<void> {
+    await this.request(`/api/v1/agent/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" }, 10000);
   }
 
   async modelConfigs(): Promise<ModelConfig[]> {
@@ -237,7 +369,8 @@ async function errorDetail(res: Response): Promise<string> {
   } catch {
     /* not JSON */
   }
-  if (res.status === 403) detail += " — is this machine in the server's SERVER_TRUSTED_NETWORKS?";
+  if (res.status === 401) detail += " — pair this device first (Jarvis: Pair Device).";
+  if (res.status === 403 && !/X-Jarvis-Client/.test(detail)) detail += " — is this machine in the server's SERVER_TRUSTED_NETWORKS?";
   if (res.status === 409) detail += " — the server is busy (an agent run or another model).";
   return `Brain Server error: ${detail}`;
 }

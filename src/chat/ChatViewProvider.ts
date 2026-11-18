@@ -5,12 +5,16 @@ import { ContextMode, EditorContext, contextFor, contextLabels } from "../contex
 import { EditProposals, EditTarget } from "../edits";
 import { Conversation, ConversationStore, SESSION_FOLDER, TASKS_SESSION, conversationFromSession, newConversationId, titleFrom } from "../history";
 import { parseToolCalls, runTools, toolResultsMessage } from "../tools";
+import { runAgentTurn } from "./agent";
 import { CodeApplier } from "./apply";
 import { BASE_PROMPT, DEFAULT_SYSTEM_PROMPT, RULES, SLASH_PROMPTS, TOOLS_REMINDER } from "./prompts";
 
 type FromWebview =
   | { type: "ready" }
-  | { type: "send"; text: string; contextMode: ContextMode; images?: string[] }
+  | { type: "send"; text: string; contextMode: ContextMode; images?: string[]; mode?: "chat" | "agent" }
+  | { type: "setPipeline"; pipeline: string }
+  | { type: "permission"; requestId: string; decision: "yes" | "no" | "always" }
+  | { type: "pair" }
   | { type: "stop" }
   | { type: "newChat" }
   | { type: "history" }
@@ -30,6 +34,8 @@ const ICON = {
   persona: svg('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>'),
   send: svg('<path d="M2 8h10M8 3.5 12.5 8 8 12.5"/>'),
   stop: '<svg class="ico" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor"/></svg>',
+  mode: svg('<path d="M2.5 4.5h6M2.5 8h11M2.5 11.5h8"/>'),
+  pipeline: svg('<circle cx="3.5" cy="8" r="1.5"/><circle cx="12.5" cy="4" r="1.5"/><circle cx="12.5" cy="12" r="1.5"/><path d="M5 8h3l3-3.5M8 8l3 3.5"/>'),
 };
 
 export class ChatViewProvider implements vscode.WebviewViewProvider {
@@ -51,6 +57,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   // Server info.
   private loadedModel: string | null = null;
+  private runId?: string;
   private visionModels = new Set<string>();
   private personaCache = new Map<string, string>();
 
@@ -231,13 +238,34 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         if (this.conv.transcript.length) this.post({ type: "restore", items: this.conv.transcript });
         void this.loadModels();
         void this.loadPersonas();
+        void this.refreshAuth();
         this.queue.splice(0).forEach((fn) => fn());
         break;
       case "send":
-        await this.onSend(msg.text, msg.contextMode, msg.images ?? []);
+        if (msg.mode === "agent" && !msg.text.startsWith("/")) await this.runAgent(msg.text, contextFor(msg.contextMode));
+        else await this.onSend(msg.text, msg.contextMode, msg.images ?? []);
         break;
       case "stop":
         this.abort?.abort();
+        if (this.runId) {
+          const id = this.runId;
+          this.getClient().cancelRun(id).catch(() => undefined);
+        }
+        break;
+      case "setPipeline":
+        await vscode.workspace.getConfiguration("jarvis").update("agentPipeline", msg.pipeline, vscode.ConfigurationTarget.Global);
+        break;
+      case "permission":
+        if (this.runId) {
+          try {
+            await this.getClient().answerPermission(this.runId, msg.requestId, msg.decision);
+          } catch (err) {
+            this.post({ type: "error", message: `Could not answer the permission: ${(err as Error).message}` });
+          }
+        }
+        break;
+      case "pair":
+        await vscode.commands.executeCommand("jarvis.pair");
         break;
       case "newChat":
         this.newChat();
@@ -278,7 +306,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     const selected = this.config("model", "");
     try {
       const client = this.getClient();
-      const [models, health] = await Promise.all([client.modelConfigs(), client.health()]);
+      const [models, health] = await Promise.all([client.modelConfigs(), client.brainHealth()]);
       this.loadedModel = health.loaded ? health.model : null;
       const loadable = models.filter((m) => m.loadable);
       this.visionModels = new Set(loadable.filter((m) => m.vision).map((m) => m.key));
@@ -321,7 +349,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (picked) return picked;
     if (!this.loadedModel) {
       try {
-        const health = await this.getClient().health();
+        const health = await this.getClient().brainHealth();
         if (health.loaded) this.loadedModel = health.model;
       } catch {
         /* offline: the request will report it */
@@ -465,6 +493,92 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     }
   }
 
+  // ---------------------------------------------------------------- agents (paired devices)
+
+  /** Tells the webview whether this device is paired and which agent pipelines exist. */
+  async refreshAuth(): Promise<void> {
+    const client = this.getClient();
+    const pipeline = this.config("agentPipeline", "");
+    if (!client.paired) {
+      this.post({ type: "auth", paired: false, pipelines: [], pipeline });
+      return;
+    }
+    try {
+      const pipelines = await client.pipelines();
+      this.post({
+        type: "auth",
+        paired: true,
+        pipelines: pipelines.map((p) => ({ value: p.name, label: p.title ? `${p.name} · ${p.title}` : p.name })),
+        pipeline,
+      });
+    } catch (err) {
+      const msg = (err as Error).message;
+      this.post({ type: "auth", paired: !/401|403/.test(msg), pipelines: [], pipeline, error: msg });
+    }
+  }
+
+  /** The folder agent runs work in: the workspace folder of the active file, or the first one. */
+  private agentCwd(): string | undefined {
+    const active = vscode.window.activeTextEditor?.document.uri;
+    const folder = (active && vscode.workspace.getWorkspaceFolder(active)) ?? vscode.workspace.workspaceFolders?.[0];
+    return folder?.uri.scheme === "file" ? folder.uri.fsPath : undefined;
+  }
+
+  /** Agent mode: the Jarvis agents work in the workspace (on the server or relay machine). */
+  private async runAgent(prompt: string, context: EditorContext | null): Promise<void> {
+    if (this.abort) {
+      this.post({ type: "error", message: "Jarvis is still working — stop it first." });
+      return;
+    }
+    const client = this.getClient();
+    if (!client.paired) {
+      this.post({ type: "needPair" });
+      return;
+    }
+    const cwd = this.agentCwd();
+    if (!cwd) {
+      this.post({ type: "error", message: "Agent mode needs an open folder: agents work inside it." });
+      return;
+    }
+    const where = context ? `\n\n(The user is looking at ${context.label} in the editor.)` : "";
+    if (!this.conv.transcript.length) this.conv.title = titleFrom(prompt);
+    this.conv.transcript.push({ role: "user", text: prompt, contextLabel: context?.label });
+    this.post({ type: "userMessage", text: prompt, contextLabel: context?.label, agent: true });
+
+    const abort = new AbortController();
+    this.abort = abort;
+    const msgId = ++this.msgCounter;
+    const model = await this.effectiveModel();
+    const pipeline = this.config("agentPipeline", "") || undefined;
+    this.post({ type: "assistantStart", id: msgId, model: `${model ?? ""} · agent${pipeline ? ` (${pipeline})` : ""}`, agent: true });
+    try {
+      const result = await runAgentTurn(
+        client,
+        { prompt: prompt + where, pipeline, model, cwd, session_id: this.conv.agentSession },
+        (m) => this.post(m),
+        msgId,
+        abort.signal,
+        (id) => (this.runId = id),
+      );
+      if (result.sessionId) this.conv.agentSession = result.sessionId;
+      this.conv.transcript.push({ role: "assistant", text: result.text, model: `${model ?? ""} · agent`, id: msgId, stats: result.stats });
+      if (result.steps.length) this.conv.transcript.push({ role: "tools", items: result.steps });
+      const stopped = result.reason === "cancelled";
+      this.post({ type: "assistantEnd", stats: result.stats, stopped, note: stopped ? undefined : reasonNote(result.reason) });
+    } catch (err) {
+      if (abort.signal.aborted) {
+        this.post({ type: "assistantEnd", stopped: true });
+      } else {
+        this.post({ type: "assistantEnd", failed: true });
+        this.post({ type: "error", message: `Agent: ${(err as Error).message}` });
+      }
+    } finally {
+      this.abort = undefined;
+      this.runId = undefined;
+      void this.store.save(this.conv);
+    }
+  }
+
   // ---------------------------------------------------------------- the commit task
 
   /** /commit: the Jarvis commit task, shown in the chat and written to the Source Control box. */
@@ -541,10 +655,17 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   <footer class="composer">
     <div id="slashMenu" class="slash-menu" hidden></div>
     <div class="composer-box">
+      <div id="pairBanner" class="pair-banner" hidden>Agent mode needs this VS Code paired with the Jarvis server.<button id="pairBtn">Pair device</button></div>
       <div id="contextLine" class="context-line" title="Sent with your message">${ICON.file}<span id="contextChip"></span></div>
       <div id="attachments" class="attachments" hidden></div>
       <textarea id="input" rows="1" placeholder="Ask Jarvis…  ( / for commands )"></textarea>
       <div class="composer-row">
+        <label class="pill" title="Chat: Jarvis answers. Agent: the Jarvis agents work in your workspace (needs pairing)">${ICON.mode}
+          <select id="mode">
+            <option value="chat">Chat</option>
+            <option value="agent">Agent</option>
+          </select>
+        </label>
         <label class="pill" title="Context: what is sent with your message">${ICON.file}
           <select id="contextMode">
             <option value="none">No context</option>
@@ -555,8 +676,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         <label class="pill" title="Model on the Brain Server"><span id="status" class="dot" title="Checking server…"></span>
           <select id="model"></select>
         </label>
-        <label class="pill" title="Persona: a system prompt from the Jarvis server">${ICON.persona}
+        <label id="personaPill" class="pill" title="Persona: a system prompt from the Jarvis server">${ICON.persona}
           <select id="persona"></select>
+        </label>
+        <label id="pipelinePill" class="pill" title="Agent pipeline" hidden>${ICON.pipeline}
+          <select id="pipeline"></select>
         </label>
         <span class="spacer"></span>
         <button id="send" class="send" title="Send (Enter)">${ICON.send}</button>
@@ -568,4 +692,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 </body>
 </html>`;
   }
+}
+
+function reasonNote(reason?: string): string | undefined {
+  if (!reason || reason === "finished" || reason === "completed" || reason === "done") return undefined;
+  if (reason === "awaiting_user") return "Waiting for your answer";
+  return reason.replace(/_/g, " ");
 }

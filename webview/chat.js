@@ -18,6 +18,9 @@ const contextMode = $("contextMode");
 const contextChip = $("contextChip");
 const slashMenu = $("slashMenu");
 const attachments = $("attachments");
+const modeSel = $("mode");
+const pipelineSel = $("pipeline");
+const pairBanner = $("pairBanner");
 
 const SLASH = [
   { cmd: "/explain", desc: "Explain the code in context" },
@@ -31,6 +34,8 @@ const SLASH = [
 
 const saved = vscode.getState() || {};
 contextMode.value = saved.contextMode || "active";
+modeSel.value = saved.mode || "chat";
+let paired = false;
 
 /** @type {HTMLElement | null} */ let current = null;
 let currentText = "";
@@ -354,12 +359,23 @@ function autoGrow() {
   input.style.height = Math.min(input.scrollHeight, 220) + "px";
 }
 
+function updateMode() {
+  const agent = modeSel.value === "agent";
+  $("personaPill").hidden = agent;
+  $("pipelinePill").hidden = !agent || !paired;
+  pairBanner.hidden = !agent || paired;
+  input.placeholder = agent
+    ? "Ask the Jarvis agents… they work in your workspace"
+    : "Ask Jarvis…  ( / for commands )";
+  document.body.classList.toggle("agent-mode", agent);
+}
+
 function send(text = input.value.trim(), mode = contextMode.value) {
   if ((!text && !images.length) || busy) return;
   input.value = "";
   autoGrow();
   hideSlash();
-  vscode.postMessage({ type: "send", text, contextMode: mode, images });
+  vscode.postMessage({ type: "send", text, contextMode: mode, images, mode: modeSel.value });
   images = [];
   renderAttachments();
 }
@@ -473,6 +489,13 @@ contextMode.addEventListener("change", () => {
   updateChip();
 });
 let modelValue = "";
+modeSel.addEventListener("change", () => {
+  vscode.setState({ ...(vscode.getState() || {}), mode: modeSel.value });
+  updateMode();
+});
+pipelineSel.addEventListener("change", () => vscode.postMessage({ type: "setPipeline", pipeline: pipelineSel.value }));
+$("pairBtn").addEventListener("click", () => vscode.postMessage({ type: "pair" }));
+
 modelSel.addEventListener("change", () => {
   if (modelSel.value === RELOAD) {
     modelSel.value = modelValue;
@@ -495,6 +518,13 @@ messages.addEventListener("click", (/** @type {MouseEvent} */ e) => {
   const msg = /** @type {HTMLElement | null} */ (btn.closest(".msg"));
   if (btn.classList.contains("regen")) {
     vscode.postMessage({ type: "regenerate" });
+    return;
+  }
+  const perm = /** @type {HTMLElement | null} */ (btn.closest(".perm"));
+  if (perm && btn.dataset.decision) {
+    perm.querySelectorAll("button").forEach((b) => (/** @type {HTMLButtonElement} */ (b).disabled = true));
+    perm.querySelector(".perm-state").textContent = "Sending…";
+    vscode.postMessage({ type: "permission", requestId: perm.dataset.request, decision: btn.dataset.decision });
     return;
   }
   if (btn.classList.contains("copy-msg") && msg) {
@@ -576,6 +606,13 @@ function handle(/** @type {any} */ msg) {
         TYPING,
       );
       current.dataset.id = String(msg.id);
+      if (msg.agent) {
+        current.classList.add("agent");
+        current.querySelector(".msg-body")?.insertAdjacentHTML(
+          "beforebegin",
+          '<details class="steps"><summary><span class="phase">Starting the agents…</span><span class="count"></span></summary><div class="steps-list"></div></details>',
+        );
+      }
       setBusy(true);
       refreshRegenerate();
       break;
@@ -590,14 +627,70 @@ function handle(/** @type {any} */ msg) {
       renderCurrent(true);
       if (current) {
         current.dataset.raw = currentText;
-        if (msg.failed && !currentText) current.remove();
-        else current.insertAdjacentHTML("beforeend", assistantFooter(msg.stopped ? '<span class="note">Stopped</span>' : "", fmtStats(msg.stats)));
+        const steps = current.querySelector(".steps");
+        if (steps) {
+          const n = steps.querySelectorAll(".steps-list > div").length;
+          steps.querySelector(".phase").textContent = n ? "Steps" : "No tool steps";
+          if (!currentText && !msg.failed) bodyOf(current).innerHTML = '<p class="muted">The agents finished without a message.</p>';
+        }
+        const note = msg.stopped ? '<span class="note">Stopped</span>' : msg.note ? `<span class="note">${esc(msg.note)}</span>` : "";
+        if (msg.failed && !currentText && !steps) current.remove();
+        else current.insertAdjacentHTML("beforeend", assistantFooter(note, fmtStats(msg.stats)));
       }
       current = null;
       setBusy(false);
       refreshRegenerate();
       input.focus();
       break;
+    case "auth":
+      paired = !!msg.paired;
+      fillGrouped(pipelineSel, [{ value: "", label: "default pipeline" }], (msg.pipelines || []).filter((/** @type {any} */ p) => p.value !== "default"));
+      pipelineSel.value = msg.pipeline || "";
+      updateMode();
+      break;
+    case "needPair":
+      paired = false;
+      updateMode();
+      addMessage("error", "", "<p>Agent mode needs this VS Code paired with the Jarvis server. Use <b>Pair device</b> above the input (or <i>Jarvis: Pair Device</i>).</p>");
+      break;
+    case "agentPhase": {
+      const el = messages.querySelector(`.msg[data-id="${msg.id}"] .steps .phase`);
+      if (el) el.textContent = msg.text;
+      break;
+    }
+    case "agentStep": {
+      const steps = messages.querySelector(`.msg[data-id="${msg.id}"] .steps`);
+      if (!steps) break;
+      steps.querySelector(".steps-list").insertAdjacentHTML("beforeend", `<div class="${msg.step.ok ? "" : "fail"}">${esc(msg.step.label)}</div>`);
+      steps.querySelector(".count").textContent = ` · ${steps.querySelectorAll(".steps-list > div").length}`;
+      scrollDown();
+      break;
+    }
+    case "permission": {
+      const host = messages.querySelector(`.msg[data-id="${msg.id}"]`) || current;
+      if (!host) break;
+      const preview = (msg.preview || []).join("\n");
+      host.querySelector(".msg-body")?.insertAdjacentHTML(
+        "afterend",
+        `<div class="perm" data-request="${esc(msg.requestId)}"><div class="perm-head">Jarvis wants to run <b>${esc(msg.tool)}</b></div>` +
+          (preview ? `<pre class="perm-preview">${esc(preview)}</pre>` : "") +
+          (msg.needsTotp ? '<div class="muted">This tool needs an authenticator code: answer it in the web UI.</div>' : "") +
+          `<div class="perm-actions"><button data-decision="yes">Allow</button><button class="secondary" data-decision="always" title="Allow this tool for the rest of the run">Always</button>` +
+          `<button class="secondary" data-decision="no">Deny</button><span class="perm-state"></span></div></div>`,
+      );
+      stickToBottom = true;
+      scrollDown();
+      break;
+    }
+    case "permissionAnswered": {
+      const perm = messages.querySelector(`.perm[data-request="${msg.requestId}"]`);
+      if (!perm) break;
+      perm.querySelectorAll("button").forEach((/** @type {HTMLButtonElement} */ b) => (b.disabled = true));
+      const d = msg.decision === "n" || msg.decision === "no" ? "Denied" : msg.decision === "a" || msg.decision === "always" ? "Allowed for this run" : "Allowed";
+      perm.querySelector(".perm-state").textContent = d;
+      perm.classList.add(d === "Denied" ? "denied" : "allowed");
+      break;
+    }
     case "toolResults":
       addMessage(
         "tools",
@@ -656,5 +749,6 @@ function handle(/** @type {any} */ msg) {
 window.addEventListener("message", (event) => handle(event.data));
 
 updateChip();
+updateMode();
 autoGrow();
 vscode.postMessage({ type: "ready" });

@@ -3,7 +3,7 @@
 Chat with your [JARVIS AI](https://github.com/tugapse/ai) Brain Server from VS Code.
 The extension is just another client of `ai server`, like jarvis-web.
 
-## Features (v0.5)
+## Features (v0.6)
 
 **Chat**
 - Streaming answers with Markdown (tables, quotes, task lists), syntax-highlighted code in your theme's colours, collapsible `<think>` blocks.
@@ -25,6 +25,13 @@ The extension is just another client of `ai server`, like jarvis-web.
 **Jarvis tasks**
 - **Commit message:** the Jarvis (robot) button in the Source Control title bar (or `/commit`) runs the Jarvis `commit` task on the staged changes (all changes if nothing is staged) and writes the message into the commit box. It uses your `~/Ai/user/task/commit.md` (or `$AI_ASSISTANT_DIRECTORY`) and falls back to the template bundled from the ai project.
 
+**Agents (paired devices)**
+- **Mode pill → Agent:** the Jarvis agents (the same pipelines as `ai agent` and the web UI) work in the open workspace folder, with their own tools. The reply shows the live phase, the steps (tool calls and results) and the agents' messages.
+- **Approvals:** risky tools (`write_file`, `execute_command`, …) show a card with a preview and **Allow / Always / Deny**; nothing runs without your answer (the server denies after 10 minutes).
+- **Pipeline pill:** pick the pipeline (default, small, multi, …). Agent turns of a conversation continue the same agent session; **Stop** cancels the run on the server.
+- **Pairing:** *Jarvis: Pair Device* (or the button above the input). The server prints a 6-digit code in its terminal; type it in VS Code. The token is kept in VS Code's secret storage (per server URL) and sent as Bearer; *Jarvis: Unpair Device* revokes it.
+- Agents run where the server runs. To work on this machine's files with the models on another machine, run a relay here (`ai server --relay http://gpu-box:9999`) and point `jarvis.serverUrl` at it (e.g. `http://localhost:9999`); the extension asks the relayed Brain which model is loaded.
+
 **Status bar**
 - `Jarvis ✓ 37%`: server health and how full the context of the last request was (`/api/v1/stats`). Click to open the chat.
 
@@ -35,6 +42,7 @@ The extension is just another client of `ai server`, like jarvis-web.
 | `jarvis.serverUrl` | `http://localhost:9999` | Brain Server URL, e.g. `http://server-x:9999` |
 | `jarvis.model` | `""` | Model config key (empty = server default) |
 | `jarvis.persona` | `""` | Server system prompt used as persona, e.g. `system-prompt/agents/jarvis` |
+| `jarvis.agentPipeline` | `""` | Agent pipeline (empty = the server's default) |
 | `jarvis.healthIntervalSeconds` | `30` | Status bar check interval |
 
 The machine running VS Code must be in the server's `SERVER_TRUSTED_NETWORKS`. LAN and Tailscale ranges are trusted by default.
@@ -46,5 +54,5 @@ npm install
 npm run build        # or: npm run watch
 # F5 in VS Code → "Run Jarvis Extension"
 npm run package      # → jarvis-vscode-<version>.vsix
-code --install-extension jarvis-vscode-0.5.1.vsix
+code --install-extension jarvis-vscode-0.6.0.vsix
 ```

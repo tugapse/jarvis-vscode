@@ -1,6 +1,7 @@
 import * as crypto from "crypto";
 import * as vscode from "vscode";
 import { JarvisClient } from "./api/client";
+import { AuthStore } from "./auth";
 import { ChatViewProvider } from "./chat/ChatViewProvider";
 import { generateCommitMessage, pickRepository } from "./commit";
 import { selectionContext } from "./context";
@@ -16,7 +17,9 @@ export function activate(context: vscode.ExtensionContext): void {
     clientId = `vscode-${crypto.randomUUID()}`;
     void context.globalState.update("jarvis.clientId", clientId);
   }
-  const getClient = () => new JarvisClient(config().get<string>("serverUrl", "http://localhost:9999"), clientId);
+  const serverUrl = () => config().get<string>("serverUrl", "http://localhost:9999");
+  const auth = new AuthStore(context.secrets);
+  const getClient = () => new JarvisClient(serverUrl(), clientId, auth.tokenSync(serverUrl()));
 
   const proposals = new EditProposals();
   const store = new ConversationStore(context.workspaceState);
@@ -32,8 +35,9 @@ export function activate(context: vscode.ExtensionContext): void {
     const url = config().get<string>("serverUrl");
     const client = getClient();
     try {
-      const health = await client.health();
+      const health = await client.brainHealth();
       const model = health.loaded ? health.model : "no model loaded";
+      const pairedLine = client.paired ? "\nThis device is paired (agents enabled)" : "\nNot paired: chat only (Jarvis: Pair Device for agents)";
       let usage = "";
       let usageLine = "";
       try {
@@ -45,8 +49,8 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch {
         /* stats are optional */
       }
-      status.text = `$(hubot) Jarvis$(pass-filled)${usage}`;
-      status.tooltip = `Brain Server online at ${url}\nModel: ${model}${health.relay ? `\nRelay → ${health.relay}` : ""}${usageLine}`;
+      status.text = `$(hubot) Jarvis$(pass-filled)${client.paired ? "$(key)" : ""}${usage}`;
+      status.tooltip = `Jarvis server online at ${url}\nModel: ${model}${health.relay ? `\nRelay → ${health.relay}` : ""}${usageLine}${pairedLine}`;
       status.backgroundColor = undefined;
       chat.setStatus(true, health.loaded ? health.model : undefined);
       if (notify) void vscode.window.showInformationMessage(`Jarvis: online at ${url} (${model}).`);
@@ -113,6 +117,16 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   context.subscriptions.push(
+    auth,
+    auth.onDidChange(() => {
+      void chat.refreshAuth();
+      void checkHealth();
+    }),
+    vscode.commands.registerCommand("jarvis.pair", () => auth.pair(serverUrl(), clientId!)),
+    vscode.commands.registerCommand("jarvis.unpair", async () => {
+      const ok = await vscode.window.showWarningMessage(`Unpair this VS Code from ${serverUrl()}?`, { modal: true }, "Unpair");
+      if (ok) await auth.unpair(serverUrl(), clientId!);
+    }),
     proposals,
     status,
     { dispose: () => timer && clearInterval(timer) },
@@ -142,12 +156,20 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.onDidChangeTextEditorSelection(contextChanged),
     vscode.window.onDidChangeVisibleTextEditors(contextChanged),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("jarvis.serverUrl")) void checkHealth();
+      if (e.affectsConfiguration("jarvis.serverUrl")) {
+        void auth.load(serverUrl()).then(() => {
+          void checkHealth();
+          void chat.refreshAuth();
+        });
+      }
       if (e.affectsConfiguration("jarvis.healthIntervalSeconds")) schedule();
     }),
   );
 
-  void checkHealth();
+  void auth.load(serverUrl()).then(() => {
+    void checkHealth();
+    void chat.refreshAuth();
+  });
   schedule();
 }
 

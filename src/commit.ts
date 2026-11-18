@@ -92,7 +92,7 @@ export async function generateCommitMessage(
   let model = opts.model;
   if (!model) {
     try {
-      const health = await client.health();
+      const health = await client.brainHealth();
       if (health.loaded) model = health.model;
     } catch {
       /* offline: chatStream reports it */

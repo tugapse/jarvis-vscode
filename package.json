@@ -2,7 +2,7 @@
   "name": "jarvis-vscode",
   "displayName": "Jarvis",
   "description": "Chat with your Jarvis Brain Server from VS Code.",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "publisher": "tugapse",
   "license": "MIT",
   "repository": {
@@ -88,6 +88,17 @@
         "title": "Reject Jarvis Changes",
         "category": "Jarvis",
         "icon": "$(close)"
+      },
+      {
+        "command": "jarvis.pair",
+        "title": "Pair Device (enable agents)",
+        "category": "Jarvis",
+        "icon": "$(key)"
+      },
+      {
+        "command": "jarvis.unpair",
+        "title": "Unpair Device",
+        "category": "Jarvis"
       }
     ],
     "menus": {
@@ -162,6 +173,11 @@
           "type": "string",
           "default": "",
           "description": "System prompt from the Jarvis server to use as persona, e.g. system-prompt/agents/jarvis (empty = the built-in coding persona). The tool and edit rules are always added."
+        },
+        "jarvis.agentPipeline": {
+          "type": "string",
+          "default": "",
+          "description": "Agent pipeline for agent mode (empty = the server's default pipeline)."
         },
         "jarvis.healthIntervalSeconds": {
           "type": "number",
