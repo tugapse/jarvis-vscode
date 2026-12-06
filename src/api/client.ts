@@ -106,6 +106,8 @@ export interface AgentRunRequest {
   on_busy?: "wait" | "fail" | "force";
   /** Extra instructions appended to every agent's system prompt (server API level 5). */
   system_prompt?: string;
+  /** "compact": compress the context of `session_id` and consolidate memory (API level 7). */
+  action?: "run" | "compact";
 }
 
 /** One event of an agent run (SSE). Every event has a `seq`. */

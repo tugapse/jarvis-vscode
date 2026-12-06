@@ -28,6 +28,7 @@ const BASE_SLASH = [
   { cmd: "/tests", desc: "Write unit tests" },
   { cmd: "/review", desc: "Review the code for problems" },
   { cmd: "/commit", desc: "Generate a commit message (Jarvis task)", now: true },
+  { cmd: "/compact", desc: "Compress this conversation's context and consolidate memory", now: true },
   { cmd: "/new", desc: "Start a new chat", now: true },
 ];
 /** The built-in commands plus the server's pipeline shortcuts (/plan, /knowledge). */
@@ -682,9 +683,9 @@ function handle(/** @type {any} */ msg) {
     case "auth":
       paired = !!msg.paired;
       SLASH = [
-        ...BASE_SLASH.slice(0, -2),
+        ...BASE_SLASH.slice(0, -3),
         ...(msg.commands || []).map((/** @type {any} */ c) => ({ cmd: c.cmd, desc: `Switch to the ${c.name} pipeline · ${c.desc}` })),
-        ...BASE_SLASH.slice(-2),
+        ...BASE_SLASH.slice(-3),
       ];
       updateMode();
       break;

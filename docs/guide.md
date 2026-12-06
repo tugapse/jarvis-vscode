@@ -79,7 +79,9 @@ shows what context will be sent:
 | Visible editors | every visible editor |
 
 **Slash commands** (type `/`): `/explain`, `/fix`, `/doc`, `/tests`, `/review` (with the current
-context), `/commit` (commit message), `/new` (new conversation), and the **pipeline shortcuts** of
+context), `/commit` (commit message), `/new` (new conversation), `/compact` (as in the TUI: the
+server compresses the context of this conversation's session, the active pipeline's or else the
+current mode's, and consolidates long-term memory; needs ai v3.31), and the **pipeline shortcuts** of
 the server, as in the `ai agent` TUI: `/plan` (talk an idea through into a plan) and `/knowledge`
 (answers from the knowledge and memory of all your projects). A shortcut switches the conversation
 to that pipeline, with its own session, and the text after it is sent as the first message

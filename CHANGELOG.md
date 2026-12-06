@@ -4,6 +4,7 @@
 
 ### Features
 - feat: Pipeline shortcuts as in the TUI: `/plan`, `/knowledge` (any server pipeline with a `command`) switch the conversation to that pipeline, with its own session, until × on its pill or `/new`
+- feat: `/compact`, as in the TUI: the server compresses the context of the conversation's session and consolidates long-term memory (needs ai v3.31)
 - feat: The model list shows only the agent models (`models/agents/`)
 - feat: No pipeline picker any more: Agent mode always uses the server's default pipeline (the `jarvis.agentPipeline` setting is gone)
 - feat: The live phase line of agent replies shows what the agent is doing (its latest narration, e.g. "Checking requirements_dev.txt…") instead of a generic "writing…"; "writing the answer…" while the reply streams

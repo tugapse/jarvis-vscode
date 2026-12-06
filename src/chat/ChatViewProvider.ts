@@ -30,7 +30,9 @@ const MAX_TOOL_ROUNDS = 8;
 /** Models folder the model list shows: replies come from agent runs. */
 const AGENT_MODELS_FOLDER = "agents";
 /** Pipeline shortcuts for servers that don't list `command` yet (before ai v3.31), as in the TUI. */
-const BUILTIN_COMMANDS = new Set(["/new", "/clear", "/commit"]);
+const BUILTIN_COMMANDS = new Set(["/new", "/clear", "/commit", "/compact"]);
+/** Server API level that compacts sessions (agent runs with `action: "compact"`, ai v3.31). */
+const COMPACT_API_LEVEL = 7;
 const DEFAULT_PIPELINE_COMMANDS: Record<string, string> = { plan: "/plan", knowledge: "/knowledge" };
 
 interface PipelineCommand {
@@ -283,7 +285,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       case "send":
         if (this.conv.pipeline && !msg.text.startsWith("/")) await this.runAgent(msg.text, contextFor(msg.contextMode), this.conv.pipeline);
         else if (msg.mode === "agent" && !msg.text.startsWith("/")) await this.runAgent(msg.text, contextFor(msg.contextMode));
-        else await this.onSend(msg.text, msg.contextMode, msg.images ?? []);
+        else await this.onSend(msg.text, msg.contextMode, msg.images ?? [], msg.mode ?? "chat");
         break;
       case "stop":
         this.abort?.abort();
@@ -423,12 +425,13 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   // ---------------------------------------------------------------- sending
 
-  private async onSend(text: string, mode: ContextMode, images: string[]): Promise<void> {
+  private async onSend(text: string, mode: ContextMode, images: string[], engine: "chat" | "agent" = "chat"): Promise<void> {
     const slash = text.match(/^(\/\w+)\b\s*([\s\S]*)$/);
     if (slash) {
       const [, cmd, rest] = slash;
       if (cmd === "/new" || cmd === "/clear") return this.newChat();
       if (cmd === "/commit") return this.commit();
+      if (cmd === "/compact") return this.compact(engine);
       const pipeline = this.pipelineCommands.get(cmd);
       if (pipeline) {
         this.setPipeline(pipeline.name);
@@ -774,6 +777,57 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         this.post({ type: "assistantEnd", failed: true });
         this.post({ type: "error", message: `Agent: ${(err as Error).message}` });
       }
+    } finally {
+      this.abort = undefined;
+      this.runId = undefined;
+      void this.store.save(this.conv);
+    }
+  }
+
+  // ---------------------------------------------------------------- /compact
+
+  /**
+   * /compact, as in the TUI: the server compresses the context of the session this conversation
+   * talks to (the active pipeline's, else Chat or Agent mode's) and consolidates long-term memory.
+   */
+  private async compact(engine: "chat" | "agent"): Promise<void> {
+    if (this.abort) {
+      this.post({ type: "error", message: "Jarvis is still answering — stop it first." });
+      return;
+    }
+    const pipeline = this.conv.pipeline ?? (engine === "agent" ? undefined : CHAT_PIPELINE);
+    const sessionId = this.conv.pipeline ? this.conv.pipelineSession : engine === "agent" ? this.conv.agentSession : this.conv.chatSession;
+    const client = this.getClient();
+    let problem: string | undefined;
+    if (this.apiLevel < COMPACT_API_LEVEL) problem = `Compacting needs ai v3.31 or newer on the server (API level ${this.apiLevel}).`;
+    else if (!sessionId) problem = "Nothing to compact yet: this conversation has no session on the server in this mode.";
+    else if (!client.paired && !this.serverIsLoopback()) problem = "Compacting needs this VS Code paired with the Jarvis server.";
+    this.post({ type: "userMessage", text: "/compact" });
+    if (problem) {
+      this.post({ type: "error", message: problem });
+      return;
+    }
+    const abort = new AbortController();
+    this.abort = abort;
+    const msgId = ++this.msgCounter;
+    const model = await this.effectiveModel();
+    const label = `${model ?? "default"} · compact`;
+    this.post({ type: "assistantStart", id: msgId, model: label, agent: true, loading: this.coldStart });
+    try {
+      const result = await runAgentTurn(
+        client,
+        { prompt: "", action: "compact", pipeline, model, cwd: this.agentCwd(), session_id: sessionId },
+        (m) => this.post(m),
+        msgId,
+        abort.signal,
+        (id) => (this.runId = id),
+      );
+      this.conv.transcript.push({ role: "user", text: "/compact" });
+      this.conv.transcript.push({ role: "assistant", text: result.text, model: label, id: msgId, stats: result.stats, steps: result.steps, agent: true });
+      this.post({ type: "assistantEnd", stats: result.stats, stopped: result.reason === "cancelled" });
+    } catch (err) {
+      this.post({ type: "assistantEnd", failed: !abort.signal.aborted, stopped: abort.signal.aborted });
+      if (!abort.signal.aborted) this.post({ type: "error", message: `Compact: ${(err as Error).message}` });
     } finally {
       this.abort = undefined;
       this.runId = undefined;

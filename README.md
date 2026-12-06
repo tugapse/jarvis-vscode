@@ -18,7 +18,7 @@ agents work on your workspace. The extension is just another client of `ai serve
 - **Changing code:** Apply / Insert / Copy on code blocks, diffs with accept/reject, SEARCH/REPLACE
   patches.
 - **Context** picker (selection, active file, visible editors), **slash commands** (`/explain`,
-  `/fix`, `/doc`, `/tests`, `/review`, `/commit`, `/new`), personas, images for vision models.
+  `/fix`, `/doc`, `/tests`, `/review`, `/commit`, `/compact`, `/new`), personas, images for vision models.
 - **Pipeline shortcuts** as in the TUI: `/plan` and `/knowledge` switch the conversation to that
   pipeline until you leave it (× on its pill).
 - **Sessions** saved locally and on the server; **commit messages** from the Source Control title
