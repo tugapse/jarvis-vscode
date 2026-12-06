@@ -346,6 +346,22 @@ details.think .think-body { padding: 4px 0 2px 12px; border-left: 2px solid var(
   cursor: pointer;
 }
 .pill select:focus-visible { outline: none; }
+/* The pipeline the conversation was switched to (/plan): highlighted, × leaves it. */
+.pipeline-pill {
+  cursor: default;
+  font-size: 0.85em;
+  color: var(--vscode-textLink-foreground);
+  border: 1px solid var(--vscode-textLink-foreground);
+}
+.pipeline-pill .pill-x {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 3px;
+  font-size: 1.1em;
+  line-height: 1;
+}
 .pill select option, .pill select optgroup {
   color: var(--vscode-dropdown-foreground);
   background: var(--vscode-dropdown-background);

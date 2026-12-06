@@ -19,10 +19,9 @@ const contextChip = $("contextChip");
 const slashMenu = $("slashMenu");
 const attachments = $("attachments");
 const modeSel = $("mode");
-const pipelineSel = $("pipeline");
 const pairBanner = $("pairBanner");
 
-const SLASH = [
+const BASE_SLASH = [
   { cmd: "/explain", desc: "Explain the code in context" },
   { cmd: "/fix", desc: "Find and fix bugs (patch)" },
   { cmd: "/doc", desc: "Add docs / docstrings (patch)" },
@@ -31,6 +30,9 @@ const SLASH = [
   { cmd: "/commit", desc: "Generate a commit message (Jarvis task)", now: true },
   { cmd: "/new", desc: "Start a new chat", now: true },
 ];
+/** The built-in commands plus the server's pipeline shortcuts (/plan, /knowledge). */
+let SLASH = BASE_SLASH;
+/** @type {string | null} */ let activePipeline = null;
 
 const saved = vscode.getState() || {};
 contextMode.value = saved.contextMode || "active";
@@ -390,12 +392,15 @@ function autoGrow() {
 
 function updateMode() {
   const agent = modeSel.value === "agent";
-  $("personaPill").hidden = agent;
-  $("pipelinePill").hidden = !agent || !paired;
-  pairBanner.hidden = !agent || paired;
-  input.placeholder = agent
-    ? "Ask the Jarvis agents… they work in your workspace"
-    : "Ask Jarvis…  ( / for commands )";
+  $("personaPill").hidden = agent || !!activePipeline;
+  $("pipelinePill").hidden = !activePipeline;
+  $("pipelineName").textContent = activePipeline || "";
+  pairBanner.hidden = !(agent || activePipeline) || paired;
+  input.placeholder = activePipeline
+    ? `Talk to the ${activePipeline} pipeline…  ( × to leave it )`
+    : agent
+      ? "Ask the Jarvis agents… they work in your workspace"
+      : "Ask Jarvis…  ( / for commands )";
   document.body.classList.toggle("agent-mode", agent);
 }
 
@@ -522,7 +527,7 @@ modeSel.addEventListener("change", () => {
   vscode.setState({ ...(vscode.getState() || {}), mode: modeSel.value });
   updateMode();
 });
-pipelineSel.addEventListener("change", () => vscode.postMessage({ type: "setPipeline", pipeline: pipelineSel.value }));
+$("leavePipeline").addEventListener("click", () => vscode.postMessage({ type: "leavePipeline" }));
 $("pairBtn").addEventListener("click", () => vscode.postMessage({ type: "pair" }));
 
 modelSel.addEventListener("change", () => {
@@ -676,8 +681,16 @@ function handle(/** @type {any} */ msg) {
       break;
     case "auth":
       paired = !!msg.paired;
-      fillGrouped(pipelineSel, [{ value: "", label: "default pipeline" }], (msg.pipelines || []).filter((/** @type {any} */ p) => p.value !== "default"));
-      pipelineSel.value = msg.pipeline || "";
+      SLASH = [
+        ...BASE_SLASH.slice(0, -2),
+        ...(msg.commands || []).map((/** @type {any} */ c) => ({ cmd: c.cmd, desc: `Switch to the ${c.name} pipeline · ${c.desc}` })),
+        ...BASE_SLASH.slice(-2),
+      ];
+      updateMode();
+      break;
+    case "pipeline":
+      activePipeline = msg.name || null;
+      $("pipelinePill").title = activePipeline ? `Pipeline: ${msg.title || activePipeline} — your messages go to it` : "";
       updateMode();
       break;
     case "needPair":

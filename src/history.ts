@@ -68,6 +68,10 @@ export interface Conversation {
   agentSession?: string;
   /** Session id of the chat agent runs (pipeline "chat") of this conversation. */
   chatSession?: string;
+  /** Pipeline this conversation was switched to with its slash command (/plan), until the user leaves it. */
+  pipeline?: string;
+  /** Session id of the runs of `pipeline`. */
+  pipelineSession?: string;
 }
 
 const KEY = "jarvis.conversations";
