@@ -22,7 +22,8 @@ The extension is just another client of `ai server`, like jarvis-web.
 
 **Who answers in Chat mode**
 - With a Jarvis server on **this machine** (`localhost`, e.g. a relay `ai server --relay http://gpu-box:9999`) at ai v3.29+, Chat goes through the server's **chat agent** (pipeline `chat`): it reads the workspace, the project knowledge, memory and the web with the server's tools, streams its answer as it writes it, and proposes changes as patches you *Apply*. Your persona is passed along. Follow-up questions continue the same agent session.
-- Otherwise (server on another machine, older server, images attached, not paired, or an agent run already in progress) the model answers with the extension's own read-only tools below; a note on the reply says why when the chat agent was tried and couldn't take it.
+- Otherwise (server on another machine, older server, images attached, not paired, or an agent run already in progress on an ai server older than v3.30) the model answers with the extension's own read-only tools below; a note on the reply says why when the chat agent was tried and couldn't take it.
+- From ai v3.30 the server runs several agents at once (`SERVER_AGENT_MAX_RUNS`, default 2): if all are busy, the reply shows the server's error instead of answering locally (the local chat would be refused too while runs go).
 - `jarvis.chatEngine`: `auto` (default), `agents` (always the chat agent, errors instead of falling back) or `local` (always the extension's tools).
 
 **Reading the workspace (read-only, local chat)**

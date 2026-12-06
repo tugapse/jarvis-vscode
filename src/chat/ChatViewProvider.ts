@@ -29,6 +29,8 @@ type FromWebview =
 const MAX_TOOL_ROUNDS = 8;
 /** Server API level that has the chat pipeline, `system_prompt` and `answer_token` events. */
 const AGENT_CHAT_API_LEVEL = 5;
+/** From this API level (ai v3.30) agent runs go side by side; a 409 is the run limit, a model swap or this session busy. */
+const CONCURRENT_RUNS_API_LEVEL = 6;
 const CHAT_PIPELINE = "chat";
 
 const svg = (path: string) =>
@@ -437,6 +439,16 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
    * null when Chat mode can go through the server's chat agent, else why not. `jarvis.chatEngine`
    * "local" never uses it; "agents" always tries (and reports errors instead of falling back).
    */
+  /**
+   * Whether a chat-agent error should send the question to the local chat instead. A 409 does only
+   * on servers that run one agent at a time; on newer ones it means the run limit, another model
+   * or this conversation's run still going, and the local chat would be refused too while runs go.
+   */
+  private fallsBackOn(status: number): boolean {
+    if (status === 409) return this.apiLevel < CONCURRENT_RUNS_API_LEVEL;
+    return [400, 401, 403, 404].includes(status);
+  }
+
   private agentChatUnavailable(hasImages: boolean): string | null {
     const engine = this.config<string>("chatEngine", "auto");
     if (engine === "local") return "local engine selected";
@@ -513,9 +525,9 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       const status = err instanceof JarvisApiError ? err.status : undefined;
       if (abort.signal.aborted) {
         this.post({ type: "assistantEnd", stopped: true });
-      } else if (!strict && status !== undefined && [400, 401, 403, 404, 409].includes(status)) {
+      } else if (!strict && status !== undefined && this.fallsBackOn(status)) {
         // 400: the server can't open this folder; 401/403: not paired; 404: no chat pipeline;
-        // 409: an agent run is in progress. Only 409 may change soon: stop trying the others.
+        // 409 (older servers): an agent run is in progress. Only 409 may change soon: stop trying the others.
         if (status !== 409) this.agentChatBlocked = (err as Error).message;
         fallback = (err as Error).message.replace(/^Brain Server error: /, "");
         this.post({ type: "assistantEnd", failed: true });
