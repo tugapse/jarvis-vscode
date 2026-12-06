@@ -102,11 +102,13 @@ export interface AgentRunRequest {
   session_id?: string;
   cwd?: string;
   on_busy?: "wait" | "fail" | "force";
+  /** Extra instructions appended to every agent's system prompt (server API level 5). */
+  system_prompt?: string;
 }
 
 /** One event of an agent run (SSE). Every event has a `seq`. */
 export interface AgentEvent {
-  type: string; // run, token, message, status, thought, llm_request, tool_call, tool_result, info, error, question, header, permission, permission_answered, done
+  type: string; // run, token, answer_token, message, status, thought, llm_request, tool_call, tool_result, info, error, question, header, permission, permission_answered, done
   seq?: number;
   agent?: string | null;
   text?: string;

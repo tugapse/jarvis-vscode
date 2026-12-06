@@ -1,11 +1,62 @@
 import * as vscode from "vscode";
 import { ChatMessage, SessionContent } from "./api/client";
 
+export interface Step {
+  ok: boolean;
+  label: string;
+}
+
+export interface AssistantItem {
+  role: "assistant";
+  text: string;
+  model?: string;
+  id?: number;
+  stats?: { ms: number; tokens: number };
+  /** Tool calls and results of this reply (local tools in chat mode, agent steps in agent mode). */
+  steps?: Step[];
+  /** The reply came from an agent run. */
+  agent?: boolean;
+}
+
 /** What the chat shows (the webview re-renders a conversation from this). */
-export type TranscriptItem =
-  | { role: "user"; text: string; contextLabel?: string }
-  | { role: "assistant"; text: string; model?: string; id?: number; stats?: { ms: number; tokens: number } }
-  | { role: "tools"; items: Array<{ ok: boolean; label: string }> };
+export type TranscriptItem = { role: "user"; text: string; contextLabel?: string } | AssistantItem;
+
+/** Transcripts saved before v0.7 kept tool results as separate items: `{ role: "tools", items }`. */
+type LegacyItem = TranscriptItem | { role: "tools"; items: Step[] };
+
+/**
+ * Folds everything between two user messages into one reply: older transcripts have one item per
+ * tool round plus separate "tools" items.
+ */
+export function normalizeTranscript(items: LegacyItem[]): TranscriptItem[] {
+  const out: TranscriptItem[] = [];
+  let reply: AssistantItem | undefined;
+  for (const item of items) {
+    if (item.role === "user") {
+      reply = undefined;
+      out.push(item);
+      continue;
+    }
+    if (!reply) {
+      reply = { role: "assistant", text: "", steps: [] };
+      out.push(reply);
+    }
+    if (item.role === "tools") {
+      reply.steps = [...(reply.steps ?? []), ...item.items];
+      continue;
+    }
+    reply.text = reply.text && item.text ? `${reply.text}\n\n${item.text}` : reply.text || item.text;
+    reply.steps = [...(reply.steps ?? []), ...(item.steps ?? [])];
+    reply.model ??= item.model;
+    reply.id = item.id ?? reply.id;
+    reply.agent ||= item.agent || (item.model ?? "").endsWith("· agent") || undefined;
+    if (item.stats) {
+      const s = reply.stats ?? { ms: 0, tokens: 0 };
+      reply.stats = { ms: s.ms + item.stats.ms, tokens: s.tokens + item.stats.tokens };
+    }
+  }
+  return out;
+}
 
 export interface Conversation {
   id: string;
@@ -15,6 +66,8 @@ export interface Conversation {
   transcript: TranscriptItem[];
   /** Session id of the agent runs of this conversation (agent mode continues it). */
   agentSession?: string;
+  /** Session id of the chat agent runs (pipeline "chat") of this conversation. */
+  chatSession?: string;
 }
 
 const KEY = "jarvis.conversations";
@@ -29,7 +82,8 @@ export class ConversationStore {
   }
 
   get(id: string): Conversation | undefined {
-    return this.list().find((c) => c.id === id);
+    const conv = this.list().find((c) => c.id === id);
+    return conv && { ...conv, transcript: normalizeTranscript(conv.transcript) };
   }
 
   async save(conv: Conversation): Promise<void> {
@@ -68,7 +122,7 @@ export const TASKS_SESSION = { folder: "vscode/tasks", id: "commit", title: "VS 
  */
 export function conversationFromSession(id: string, content: SessionContent, reminder: string): Conversation {
   const history: ChatMessage[] = [];
-  const transcript: TranscriptItem[] = [];
+  const transcript: LegacyItem[] = [];
   for (const m of content.messages ?? []) {
     if (m.role !== "user" && m.role !== "assistant") continue;
     history.push({ role: m.role, content: m.content });
@@ -86,12 +140,12 @@ export function conversationFromSession(id: string, content: SessionContent, rem
     }
   }
   const updated = content.last_updated ? Date.parse(content.last_updated) : Date.now();
-  const firstUser = transcript.find((t): t is Extract<TranscriptItem, { role: "user" }> => t.role === "user");
+  const firstUser = transcript.find((t): t is Extract<LegacyItem, { role: "user" }> => t.role === "user");
   return {
     id,
     title: content.session_title || titleFrom(firstUser?.text ?? ""),
     updated: Number.isNaN(updated) ? Date.now() : updated,
     history,
-    transcript,
+    transcript: normalizeTranscript(transcript),
   };
 }

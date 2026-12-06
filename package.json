@@ -2,7 +2,7 @@
   "name": "jarvis-vscode",
   "displayName": "Jarvis",
   "description": "Chat with your Jarvis Brain Server from VS Code.",
-  "version": "0.6.1",
+  "version": "0.8.1",
   "publisher": "tugapse",
   "license": "MIT",
   "repository": {
@@ -173,6 +173,17 @@
           "type": "string",
           "default": "",
           "description": "System prompt from the Jarvis server to use as persona, e.g. system-prompt/agents/jarvis (empty = the built-in coding persona). The tool and edit rules are always added."
+        },
+        "jarvis.chatEngine": {
+          "type": "string",
+          "enum": ["auto", "agents", "local"],
+          "enumDescriptions": [
+            "The server's chat agent when it can be used (paired, server API level 5+, the server can open the workspace folder, no images); otherwise the extension's own read-only tools.",
+            "Always the server's chat agent (errors instead of falling back).",
+            "Always the extension's own read-only tools (the pre-0.8 chat)."
+          ],
+          "default": "auto",
+          "description": "Who answers in Chat mode: the Jarvis chat agent on the server (pipeline 'chat') or the model with the extension's own tools."
         },
         "jarvis.agentPipeline": {
           "type": "string",

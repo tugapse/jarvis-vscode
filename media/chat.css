@@ -122,20 +122,6 @@ select {
   border: 1px solid var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground));
 }
 
-.msg.tools .msg-body, .tool-call {
-  font-family: var(--vscode-editor-font-family);
-  font-size: 0.85em;
-  color: var(--vscode-descriptionForeground);
-  padding: 4px 8px;
-  border-left: 2px solid var(--vscode-textLink-foreground);
-  background: var(--vscode-textCodeBlock-background);
-  border-radius: 0 4px 4px 0;
-}
-.msg.tools { margin-top: -6px; }
-.msg.tools .fail { color: var(--vscode-errorForeground); }
-.tool-call { display: flex; gap: 6px; margin: 4px 0; }
-.tool-icon { opacity: 0.8; }
-
 .msg-foot {
   display: flex;
   align-items: center;
@@ -449,7 +435,7 @@ button.stop {
 }
 .steps summary { cursor: pointer; user-select: none; }
 .steps .phase { font-style: italic; }
-body.busy .msg.agent:last-of-type .steps .phase::before {
+.msg.live .steps .phase::before {
   content: "";
   display: inline-block;
   width: 7px;

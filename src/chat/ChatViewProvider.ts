@@ -1,9 +1,10 @@
+import * as os from "os";
 import * as vscode from "vscode";
-import { ChatMessage, JarvisClient, SessionInfo, SessionRef } from "../api/client";
+import { ChatMessage, JarvisApiError, JarvisClient, SessionInfo, SessionRef } from "../api/client";
 import { generateCommitMessage } from "../commit";
 import { ContextMode, EditorContext, contextFor, contextLabels } from "../context";
 import { EditProposals, EditTarget } from "../edits";
-import { Conversation, ConversationStore, SESSION_FOLDER, TASKS_SESSION, conversationFromSession, newConversationId, titleFrom } from "../history";
+import { AssistantItem, Conversation, ConversationStore, SESSION_FOLDER, Step, TASKS_SESSION, conversationFromSession, newConversationId, titleFrom } from "../history";
 import { parseToolCalls, runTools, toolResultsMessage } from "../tools";
 import { runAgentTurn } from "./agent";
 import { CodeApplier } from "./apply";
@@ -26,6 +27,11 @@ type FromWebview =
   | { type: "insert"; msgId: number; block: number; code: string };
 
 const MAX_TOOL_ROUNDS = 8;
+/** Server API level that has the chat pipeline, `system_prompt` and `answer_token` events. */
+const AGENT_CHAT_API_LEVEL = 5;
+/** From this API level (ai v3.30) agent runs go side by side; a 409 is the run limit, a model swap or this session busy. */
+const CONCURRENT_RUNS_API_LEVEL = 6;
+const CHAT_PIPELINE = "chat";
 
 const svg = (path: string) =>
   `<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
@@ -60,6 +66,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private runId?: string;
   /** The next request makes the Brain load a model (none loaded, or a different one picked). */
   private coldStart = false;
+  /** API level of the server the extension talks to (a relay runs agents itself). */
+  private apiLevel = 0;
+  /** Why the chat agent can't be used with this server/workspace, once a run told us (until reload). */
+  private agentChatBlocked?: string;
   private visionModels = new Set<string>();
   private personaCache = new Map<string, string>();
 
@@ -360,10 +370,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     return picked || this.loadedModel || undefined;
   }
 
-  /** The system prompt for the chosen persona, always with the tool and edit rules. */
-  private async systemPrompt(): Promise<string> {
+  /** The text of the chosen persona (a server system prompt), or "" for the built-in one. */
+  private async personaText(): Promise<string> {
     const persona = this.config("persona", "");
-    if (!persona) return DEFAULT_SYSTEM_PROMPT;
+    if (!persona) return "";
     let text = this.personaCache.get(persona);
     if (text === undefined) {
       try {
@@ -373,7 +383,13 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       }
       this.personaCache.set(persona, text);
     }
-    return text.trim() ? `${text.trim()}\n\n## Working inside VS Code\n${BASE_PROMPT}\n\n${RULES}` : DEFAULT_SYSTEM_PROMPT;
+    return text.trim();
+  }
+
+  /** The system prompt for the chosen persona, always with the tool and edit rules. */
+  private async systemPrompt(): Promise<string> {
+    const text = await this.personaText();
+    return text ? `${text}\n\n## Working inside VS Code\n${BASE_PROMPT}\n\n${RULES}` : DEFAULT_SYSTEM_PROMPT;
   }
 
   // ---------------------------------------------------------------- sending
@@ -412,7 +428,121 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (!this.conv.transcript.length) this.conv.title = titleFrom(shown);
     this.conv.transcript.push({ role: "user", text: shown, contextLabel: context?.label });
     this.post({ type: "userMessage", text: shown, contextLabel: context?.label, images });
-    await this.runConversation();
+    const blocked = this.agentChatUnavailable(images.length > 0);
+    if (blocked === null) await this.runAgentChat(context ? `${prompt}\n\n${context.text}` : prompt);
+    else await this.runConversation();
+  }
+
+  // ---------------------------------------------------------------- chat through the chat agent
+
+  /**
+   * null when Chat mode can go through the server's chat agent, else why not. `jarvis.chatEngine`
+   * "local" never uses it; "agents" always tries (and reports errors instead of falling back).
+   */
+  /**
+   * Whether a chat-agent error should send the question to the local chat instead. A 409 does only
+   * on servers that run one agent at a time; on newer ones it means the run limit, another model
+   * or this conversation's run still going, and the local chat would be refused too while runs go.
+   */
+  private fallsBackOn(status: number): boolean {
+    if (status === 409) return this.apiLevel < CONCURRENT_RUNS_API_LEVEL;
+    return [400, 401, 403, 404].includes(status);
+  }
+
+  private agentChatUnavailable(hasImages: boolean): string | null {
+    const engine = this.config<string>("chatEngine", "auto");
+    if (engine === "local") return "local engine selected";
+    if (engine === "agents") return null;
+    // Agents read files where the server runs: a server on another machine would read its own
+    // copy of the path (or none). Use a relay on this machine (ai server --relay …) instead.
+    if (!this.serverIsLocal()) return "the server runs on another machine";
+    if (!this.getClient().paired && !this.serverIsLoopback()) return "this device is not paired";
+    if (this.apiLevel < AGENT_CHAT_API_LEVEL) return `the server is too old (API level ${this.apiLevel})`;
+    if (hasImages) return "images are only sent in local chat";
+    if (!this.agentCwd()) return "no open folder";
+    return this.agentChatBlocked ?? null;
+  }
+
+  private serverHost(): string {
+    try {
+      return new URL(this.config("serverUrl", "http://localhost:9999")).hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    } catch {
+      return "";
+    }
+  }
+
+  private serverIsLoopback(): boolean {
+    const host = this.serverHost();
+    return host === "localhost" || host === "::1" || host.startsWith("127.");
+  }
+
+  /** The server runs on this machine (loopback, or this machine's own host name). */
+  private serverIsLocal(): boolean {
+    const me = os.hostname().toLowerCase().split(".")[0];
+    return this.serverIsLoopback() || this.serverHost().split(".")[0] === me;
+  }
+
+  /**
+   * Chat mode through the server's chat agent (pipeline "chat"): it reads the workspace, the
+   * knowledge and the web with the server's tools and answers with patches the user can apply.
+   * When the server can't take the run (busy, folder unknown to it, no chat pipeline) the same
+   * prompt goes to the local chat instead, unless `jarvis.chatEngine` is "agents".
+   */
+  private async runAgentChat(prompt: string): Promise<void> {
+    const client = this.getClient();
+    const strict = this.config<string>("chatEngine", "auto") === "agents";
+    const abort = new AbortController();
+    this.abort = abort;
+    const msgId = ++this.msgCounter;
+    this.turnTargets.set(msgId, this.lastTargets);
+    const model = await this.effectiveModel();
+    const label = `${model ?? this.loadedModel ?? "default"} · chat`;
+    this.post({ type: "assistantStart", id: msgId, model: label, agent: true, loading: this.coldStart });
+    let fallback: string | undefined;
+    try {
+      const persona = await this.personaText();
+      const result = await runAgentTurn(
+        client,
+        {
+          prompt,
+          pipeline: CHAT_PIPELINE,
+          model,
+          cwd: this.agentCwd(),
+          session_id: this.conv.chatSession,
+          system_prompt: persona || undefined,
+        },
+        (m) => this.post(m),
+        msgId,
+        abort.signal,
+        (id) => (this.runId = id),
+      );
+      if (result.sessionId) this.conv.chatSession = result.sessionId;
+      this.conv.history.push({ role: "assistant", content: result.text });
+      this.conv.transcript.push({ role: "assistant", text: result.text, model: label, id: msgId, stats: result.stats, steps: result.steps, agent: true });
+      const stopped = result.reason === "cancelled";
+      this.post({ type: "assistantEnd", stats: result.stats, stopped, note: stopped || result.reason === "awaiting_user" ? undefined : reasonNote(result.reason) });
+    } catch (err) {
+      const status = err instanceof JarvisApiError ? err.status : undefined;
+      if (abort.signal.aborted) {
+        this.post({ type: "assistantEnd", stopped: true });
+      } else if (!strict && status !== undefined && this.fallsBackOn(status)) {
+        // 400: the server can't open this folder; 401/403: not paired; 404: no chat pipeline;
+        // 409 (older servers): an agent run is in progress. Only 409 may change soon: stop trying the others.
+        if (status !== 409) this.agentChatBlocked = (err as Error).message;
+        fallback = (err as Error).message.replace(/^Brain Server error: /, "");
+        this.post({ type: "assistantEnd", failed: true });
+      } else {
+        this.post({ type: "assistantEnd", failed: true });
+        this.post({ type: "error", message: `Chat agent: ${(err as Error).message}` });
+      }
+    } finally {
+      this.abort = undefined;
+      this.runId = undefined;
+      void this.store.save(this.conv);
+    }
+    if (fallback) {
+      await this.runConversation(`Answered without the chat agent (${fallback.slice(0, 120)})`);
+    }
   }
 
   private async regenerate(): Promise<void> {
@@ -424,74 +554,88 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     await this.runConversation();
   }
 
-  /** Streams replies; when a reply calls tools, runs them, sends the results and asks again. */
-  private async runConversation(): Promise<void> {
-    const abort = new AbortController();
-    this.abort = abort;
-    try {
-      const system = await this.systemPrompt();
-      for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-        const reply = await this.streamReply(system, abort);
-        if (reply === null) return;
-        const calls = parseToolCalls(reply);
-        if (!calls.length) return;
-        if (round === MAX_TOOL_ROUNDS) {
-          this.post({ type: "error", message: `Stopped after ${MAX_TOOL_ROUNDS} rounds of tool calls.` });
-          return;
-        }
-        const results = await runTools(calls);
-        if (abort.signal.aborted) return;
-        const items = results.map((r) => ({ ok: r.ok, label: r.label }));
-        this.post({ type: "toolResults", items });
-        this.conv.transcript.push({ role: "tools", items });
-        this.conv.history.push({ role: "user", content: toolResultsMessage(results) });
-      }
-    } finally {
-      this.abort = undefined;
-      void this.store.save(this.conv);
-    }
+  private phase(id: number, text: string): void {
+    this.post({ type: "phase", id, text });
   }
 
-  /** Streams one assistant reply into a new chat message; returns its text, or null if stopped/failed. */
-  private async streamReply(system: string, abort: AbortController): Promise<string | null> {
+  private step(id: number, step: Step): void {
+    this.post({ type: "step", id, step });
+  }
+
+  /**
+   * One reply per prompt: streams the model's answer and, while it calls tools, runs them, shows
+   * them as steps of the same reply, sends the results and streams the next round into it.
+   */
+  private async runConversation(note?: string): Promise<void> {
+    const abort = new AbortController();
+    this.abort = abort;
     const msgId = ++this.msgCounter;
     this.turnTargets.set(msgId, this.lastTargets);
     const model = await this.effectiveModel();
     const modelLabel = model ?? this.loadedModel ?? "";
     this.post({ type: "assistantStart", id: msgId, model: modelLabel || "default", loading: this.coldStart });
+    const turn: AssistantItem = { role: "assistant", text: "", model: modelLabel, id: msgId, steps: [] };
+    const outcome: { stopped?: boolean; failed?: boolean; note?: string } = { note };
     const started = Date.now();
     let tokens = 0;
-    let reply = "";
     try {
-      await this.getClient().chatStream(this.conv.history, {
-        model,
-        session: this.session(),
-        systemPrompt: system,
-        signal: abort.signal,
-        onToken: (text) => {
-          reply += text;
-          tokens++;
-          this.post({ type: "token", text });
-        },
-      });
-      const stats = { ms: Date.now() - started, tokens };
-      this.conv.history.push({ role: "assistant", content: reply });
-      this.conv.transcript.push({ role: "assistant", text: reply, model: modelLabel, id: msgId, stats });
-      this.post({ type: "assistantEnd", stats });
-      return reply;
-    } catch (err) {
-      const stats = { ms: Date.now() - started, tokens };
-      if (abort.signal.aborted) {
-        if (reply) {
-          this.conv.history.push({ role: "assistant", content: reply });
-          this.conv.transcript.push({ role: "assistant", text: reply, model: modelLabel, id: msgId, stats });
+      const system = await this.systemPrompt();
+      for (let round = 0; ; round++) {
+        this.phase(msgId, round ? "Reading the results…" : "Thinking…");
+        if (round && turn.text) {
+          turn.text += "\n\n";
+          this.post({ type: "token", text: "\n\n" });
         }
-        this.post({ type: "assistantEnd", stopped: true, stats });
-      } else {
-        this.post({ type: "assistantEnd", failed: true });
-        this.post({ type: "error", message: (err as Error).message });
+        let reply = "";
+        try {
+          await this.getClient().chatStream(this.conv.history, {
+            model,
+            session: this.session(),
+            systemPrompt: system,
+            signal: abort.signal,
+            onToken: (text) => {
+              if (!reply) this.phase(msgId, "Writing…");
+              reply += text;
+              turn.text += text;
+              tokens++;
+              this.post({ type: "token", text });
+            },
+          });
+        } catch (err) {
+          if (reply) this.conv.history.push({ role: "assistant", content: reply });
+          if (abort.signal.aborted) outcome.stopped = true;
+          else {
+            outcome.failed = true;
+            this.post({ type: "error", message: (err as Error).message });
+          }
+          return;
+        }
+        this.conv.history.push({ role: "assistant", content: reply });
+        const calls = parseToolCalls(reply);
+        if (!calls.length) return;
+        if (round === MAX_TOOL_ROUNDS) {
+          outcome.note = `Stopped after ${MAX_TOOL_ROUNDS} rounds of tool calls`;
+          return;
+        }
+        this.phase(msgId, `Running ${calls.map((c) => `${c.name} ${c.arg}`).join(", ").slice(0, 100)}…`);
+        const results = await runTools(calls);
+        if (abort.signal.aborted) {
+          outcome.stopped = true;
+          return;
+        }
+        for (const r of results) {
+          const step = { ok: r.ok, label: r.label };
+          turn.steps!.push(step);
+          this.step(msgId, step);
+        }
+        this.conv.history.push({ role: "user", content: toolResultsMessage(results) });
       }
-      return null;
+    } finally {
+      turn.stats = { ms: Date.now() - started, tokens };
+      if (turn.text || turn.steps!.length) this.conv.transcript.push(turn);
+      this.post({ type: "assistantEnd", stats: turn.stats, ...outcome });
+      this.abort = undefined;
+      void this.store.save(this.conv);
     }
   }
 
@@ -501,6 +645,12 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   async refreshAuth(): Promise<void> {
     const client = this.getClient();
     const pipeline = this.config("agentPipeline", "");
+    this.agentChatBlocked = undefined;
+    try {
+      this.apiLevel = (await client.health()).api_level ?? 0;
+    } catch {
+      this.apiLevel = 0;
+    }
     if (!client.paired) {
       this.post({ type: "auth", paired: false, pipelines: [], pipeline });
       return;
@@ -563,8 +713,15 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         (id) => (this.runId = id),
       );
       if (result.sessionId) this.conv.agentSession = result.sessionId;
-      this.conv.transcript.push({ role: "assistant", text: result.text, model: `${model ?? ""} · agent`, id: msgId, stats: result.stats });
-      if (result.steps.length) this.conv.transcript.push({ role: "tools", items: result.steps });
+      this.conv.transcript.push({
+        role: "assistant",
+        text: result.text,
+        model: `${model ?? ""} · agent${pipeline ? ` (${pipeline})` : ""}`,
+        id: msgId,
+        stats: result.stats,
+        steps: result.steps,
+        agent: true,
+      });
       const stopped = result.reason === "cancelled";
       this.post({ type: "assistantEnd", stats: result.stats, stopped, note: stopped ? undefined : reasonNote(result.reason) });
     } catch (err) {
@@ -597,22 +754,21 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.post({ type: "assistantStart", id: msgId, model: `${model ?? "default"} · commit task`, loading: this.coldStart });
     const started = Date.now();
     let tokens = 0;
+    this.phase(msgId, "Reading your changes…");
     try {
       const result = await generateCommitMessage(this.getClient(), this.extensionUri, {
         model,
         session: TASKS_SESSION,
         signal: abort.signal,
         onToken: (text) => {
+          if (!tokens) this.phase(msgId, "Writing…");
           tokens++;
           this.post({ type: "token", text });
         },
       });
       result.repo.inputBox.value = result.message;
+      this.step(msgId, { ok: true, label: `Written to the Source Control message box (${result.staged ? "staged changes" : "nothing staged: all changes"})` });
       this.post({ type: "assistantEnd", stats: { ms: Date.now() - started, tokens } });
-      this.post({
-        type: "toolResults",
-        items: [{ ok: true, label: `Written to the Source Control message box (${result.staged ? "staged changes" : "nothing staged: all changes"})` }],
-      });
     } catch (err) {
       this.post({ type: "assistantEnd", failed: !abort.signal.aborted, stopped: abort.signal.aborted });
       if (!abort.signal.aborted) this.post({ type: "error", message: `Commit message: ${(err as Error).message}` });
