@@ -16,12 +16,14 @@ export interface AgentTurnResult {
 // tool_call only drives the phase line: its tool_result becomes the step (one line per tool).
 const STEP_TYPES = new Set(["tool_result", "info", "error", "header"]);
 const FAILED = new Set(["ERROR", "FAILED", "DENIED", "UNAUTHORIZED", "NEEDS_APPROVAL"]);
-const PHASE: Record<string, (e: AgentEvent) => string> = {
-  llm_request: (e) => `${who(e)}thinking…`,
-  thought: (e) => `${who(e)}thinking…`,
-  token: (e) => `${who(e)}writing…`,
+// `task` is the agent's latest narration ("Checking requirements_dev.txt…"): while the model works
+// the phase line shows what it is doing rather than a generic "thinking…" / "writing…".
+const PHASE: Record<string, (e: AgentEvent, task: string) => string> = {
+  llm_request: (e, task) => `${who(e)}${task || "thinking"}…`,
+  thought: (e, task) => `${who(e)}${task || "thinking"}…`,
+  token: (e, task) => `${who(e)}${task || "writing"}…`,
   tool_call: (e) => `${who(e)}running ${toolText(e) || firstLine(e.text) || "a tool"}…`,
-  tool_result: (e) => `${who(e)}reading the tool result…`,
+  tool_result: (e, task) => `${who(e)}${task || "reading the tool result"}…`,
   status: (e) => `${who(e)}${firstLine(e.text) || "working"}`,
   permission: (e) => `Waiting for your approval: ${e.tool}`,
 };
@@ -76,6 +78,8 @@ export async function runAgentTurn(
   let sessionId: string | undefined;
   let reason: string | undefined;
   let lastPhase = "";
+  let task = ""; // the latest narration of the run, shown on the phase line
+  let answering = false; // answer_token since the last model call: the reply itself is being written
 
   const show = () => post({ type: "setText", text: live.trim() ? (text ? `${text}\n\n${live}` : live) : text });
   const addText = (t: string) => {
@@ -99,16 +103,23 @@ export async function runAgentTurn(
     }
     if (e.type === "token") tokens++;
     if (e.type === "answer_token") {
+      if (!answering) {
+        answering = true;
+        phase(`${who(e)}writing the answer…`);
+      }
       live += e.text ?? "";
       show();
       continue;
     }
-    if (e.type === "llm_request" && live) {
-      live = ""; // a new model call: an answer that was not delivered is dropped
-      show();
+    if (e.type === "llm_request") {
+      answering = false;
+      if (live) {
+        live = ""; // a new model call: an answer that was not delivered is dropped
+        show();
+      }
     }
     const ph = PHASE[e.type];
-    if (ph) phase(ph(e));
+    if (ph && !(answering && e.type === "token")) phase(ph(e, task));
 
     if (e.type === "message" && e.data?.narration) {
       // Said alongside a tool call ("Reading the config…"): progress, not part of the answer.
@@ -116,6 +127,8 @@ export async function runAgentTurn(
       show();
       const label = firstLine(e.text);
       if (label) {
+        task = label.replace(/[.…:]+$/, "");
+        phase(`${who(e)}${task}…`);
         const step = { ok: true, label: `${who(e)}${label}` };
         steps.push(step);
         post({ type: "step", id: msgId, step });

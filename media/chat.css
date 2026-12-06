@@ -433,7 +433,7 @@ button.stop {
   font-size: 0.85em;
   color: var(--vscode-descriptionForeground);
 }
-.steps summary { cursor: pointer; user-select: none; }
+.steps summary { cursor: pointer; user-select: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .steps .phase { font-style: italic; }
 .msg.live .steps .phase::before {
   content: "";

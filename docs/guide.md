@@ -3,7 +3,7 @@
 How to set the extension up, what each part does and what happens behind it. The
 [README](../README.md) has the short version.
 
-> Written for v0.8.1, with ai v3.30. Changes per version: [CHANGELOG](../CHANGELOG.md).
+> Written for v0.8.2, with ai v3.30. Changes per version: [CHANGELOG](../CHANGELOG.md).
 
 ## 1. How it fits together
 
@@ -34,7 +34,7 @@ must be in the Brain's `SERVER_TRUSTED_NETWORKS` (LAN and Tailscale are trusted 
 ## 2. Install
 
 ```bash
-code --install-extension jarvis-vscode-0.8.1.vsix
+code --install-extension jarvis-vscode-0.8.2.vsix
 ```
 
 Then set `jarvis.serverUrl` (Settings → *Jarvis*) and reload the window. The status bar shows
@@ -60,7 +60,7 @@ Open it from the Activity Bar (Jarvis icon), the status bar, or *Jarvis: Open Ch
 
 **One reply per question.** Every answer, in Chat and Agent mode, shows the same thing:
 
-- a live **phase** line while it works ("Thinking…", "Running read_file src/app.ts…", "Writing…");
+- a live **phase** line while it works: what the agent says it is doing ("Checking requirements_dev.txt…"), the tool running ("Running read_file src/app.ts…"), then "Writing the answer…";
 - a collapsible **Steps** list: each tool used, with its argument and status (failed tools are marked);
 - the answer, streamed as it is written (Markdown, tables, highlighted code, collapsible `<think>`);
 - approval cards when an agent wants to run a risky tool;

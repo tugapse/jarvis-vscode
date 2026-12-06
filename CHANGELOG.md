@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.8.2] - 2026-12-06
+
+### Features
+- feat: The live phase line of agent replies shows what the agent is doing (its latest narration, e.g. "Checking requirements_dev.txt…") instead of a generic "writing…"; "writing the answer…" while the reply streams
+
 ## [v0.8.1] - 2026-12-06
 
 ### Bug Fixes
