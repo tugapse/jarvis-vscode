@@ -1,11 +1,9 @@
 import { AgentEvent, AgentRunRequest, JarvisClient } from "../api/client";
+import { Step } from "../history";
 
 type Post = (msg: unknown) => void;
 
-export interface AgentStep {
-  ok: boolean;
-  label: string;
-}
+export type AgentStep = Step;
 
 export interface AgentTurnResult {
   text: string;
@@ -68,7 +66,7 @@ export async function runAgentTurn(
   const phase = (p: string) => {
     if (p && p !== lastPhase) {
       lastPhase = p;
-      post({ type: "agentPhase", id: msgId, text: p });
+      post({ type: "phase", id: msgId, text: p });
     }
   };
 
@@ -89,7 +87,7 @@ export async function runAgentTurn(
       if (label) {
         const step = { ok: e.type !== "error", label };
         steps.push(step);
-        post({ type: "agentStep", id: msgId, step });
+        post({ type: "step", id: msgId, step });
       }
     } else if (e.type === "permission") {
       post({
@@ -105,7 +103,7 @@ export async function runAgentTurn(
     } else if (e.type === "done") {
       reason = e.reason;
       if (!text && e.message) addText(e.message);
-      if (reason === "awaiting_user") post({ type: "agentPhase", id: msgId, text: "Jarvis is waiting for your answer — reply to continue." });
+      if (reason === "awaiting_user") post({ type: "phase", id: msgId, text: "Jarvis is waiting for your answer — reply to continue." });
       break;
     }
   }

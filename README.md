@@ -7,7 +7,8 @@ The extension is just another client of `ai server`, like jarvis-web.
 
 **Chat**
 - Streaming answers with Markdown (tables, quotes, task lists), syntax-highlighted code in your theme's colours, collapsible `<think>` blocks.
-- Each reply shows the model, time and ≈tokens/s; **Copy** the whole reply, **↻ Regenerate** the last one, **Stop** at any time.
+- Chat and agent replies look the same: a live phase line ("Thinking…", "Running read_file src/app.ts…"), a collapsible **Steps** list of the tools used, the answer, and any approval cards. All tool rounds of a question stay in one reply.
+- Each reply shows the model, time and ≈tokens/s; **Copy** the whole reply, **↻ Regenerate** the last chat reply, **Stop** at any time.
 - **Context** picker with a live chip of what will be sent: *No context*, *Active file / selection*, *Visible editors*.
 - **Slash commands** (type `/`): `/explain`, `/fix`, `/doc`, `/tests`, `/review` (with the active context), `/commit`, `/new`.
 - **Below the input:** three small selectors — *context* (📄), *model* (with the server status dot; *⟳ Reload list* at the end) and *persona* (👤: any system prompt of your Jarvis server; the tool and edit rules are always added). Long names are grouped by folder.
@@ -20,7 +21,7 @@ The extension is just another client of `ai server`, like jarvis-web.
 - A block with a path and lines (```` ```ts src/app.ts:10-20 ````) replaces those lines; a new path creates the file.
 
 **Reading the workspace (read-only)**
-- Jarvis calls `list_dir`, `read_file`, `smart_search` (regex in names and contents) and `grep_file` on its own; the extension runs them inside the workspace only and shows what was read. Up to 8 rounds per question.
+- Jarvis calls `list_dir`, `read_file`, `smart_search` (regex in names and contents) and `grep_file` on its own; the extension runs them inside the workspace only and lists what was read in the reply's steps. Up to 8 rounds per question.
 
 **Jarvis tasks**
 - **Commit message:** the Jarvis (robot) button in the Source Control title bar (or `/commit`) runs the Jarvis `commit` task on the staged changes (all changes if nothing is staged) and writes the message into the commit box. It uses your `~/Ai/user/task/commit.md` (or `$AI_ASSISTANT_DIRECTORY`) and falls back to the template bundled from the ai project.

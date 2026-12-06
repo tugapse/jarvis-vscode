@@ -147,11 +147,7 @@ function markdown(/** @type {string} */ src, final = false, nested = false) {
       while (i < lines.length && !/^`{3,}\s*$/.test(lines[i])) lines2.push(lines[i++]);
       const closed = i < lines.length;
       i++;
-      if (/^tools?$/i.test(info)) {
-        const calls = lines2.filter((l) => l.trim()).map((l) => `<div>${esc(l.trim())}</div>`).join("");
-        out.push(`<div class="tool-call"><span class="tool-icon">⚙</span><div>${calls || "…"}</div></div>`);
-        continue;
-      }
+      if (/^tools?$/i.test(info)) continue; // tool calls show as steps of the reply
       const isPatch = lines2.some((l) => /^\s*<{5,9}\s*SEARCH\s*$/.test(l));
       const lang = info.split(/\s+/)[0] || "";
       const target = info.slice(lang.length).trim();
@@ -275,7 +271,9 @@ function setBusy(/** @type {boolean} */ value) {
 function renderCurrent(final = false) {
   renderPending = false;
   if (!current) return;
-  bodyOf(current).innerHTML = currentText ? render(currentText, final) : TYPING;
+  // A reply that so far only calls tools renders empty: keep the typing dots until text arrives.
+  const html = currentText ? render(currentText, final) : "";
+  bodyOf(current).innerHTML = html || (final ? "" : TYPING);
   scrollDown();
 }
 
@@ -292,9 +290,40 @@ function refreshRegenerate() {
   if (busy) return;
   const replies = messages.querySelectorAll(".msg.assistant");
   const lastReply = /** @type {HTMLElement | undefined} */ (replies[replies.length - 1]);
+  if (lastReply?.classList.contains("agent")) return; // an agent run can't be replayed
   lastReply
     ?.querySelector(".msg-actions")
     ?.insertAdjacentHTML("afterbegin", '<button class="regen" title="Ask again">↻ Regenerate</button>');
+}
+
+const STEPS =
+  '<details class="steps"><summary><span class="phase"></span><span class="count"></span></summary><div class="steps-list"></div></details>';
+
+/** A Jarvis reply: header, steps panel (tool calls / agent steps, live phase), body. */
+function assistantMessage(/** @type {any} */ o, /** @type {string} */ bodyHtml) {
+  const el = addMessage("assistant", `<span class="who">Jarvis</span><span class="model">${esc(o.model || "")}</span>`, bodyHtml);
+  el.dataset.id = String(o.id ?? -1);
+  if (o.agent) el.classList.add("agent");
+  bodyOf(el).insertAdjacentHTML("beforebegin", STEPS);
+  for (const step of o.steps || []) addStep(el, step);
+  return el;
+}
+
+function addStep(/** @type {HTMLElement} */ el, /** @type {{ok: boolean, label: string}} */ step) {
+  const steps = el.querySelector(".steps");
+  if (!steps) return;
+  steps.querySelector(".steps-list").insertAdjacentHTML("beforeend", `<div class="${step.ok ? "" : "fail"}">${esc(step.label)}</div>`);
+  steps.querySelector(".count").textContent = ` · ${steps.querySelectorAll(".steps-list > div").length}`;
+}
+
+/** After a reply: the steps panel stays (closed) only if there were steps. */
+function finishSteps(/** @type {HTMLElement} */ el) {
+  const steps = el.querySelector(".steps");
+  if (!steps) return 0;
+  const n = steps.querySelectorAll(".steps-list > div").length;
+  if (!n) steps.remove();
+  else steps.querySelector(".phase").textContent = "Steps";
+  return n;
 }
 
 function fmtStats(/** @type {any} */ s) {
@@ -528,7 +557,8 @@ messages.addEventListener("click", (/** @type {MouseEvent} */ e) => {
     return;
   }
   if (btn.classList.contains("copy-msg") && msg) {
-    copy(msg.dataset.raw || bodyOf(msg).innerText, btn);
+    const raw = (msg.dataset.raw || "").replace(/^`{3,}\s*tools?\s*\n[\s\S]*?^`{3,}\s*$\n?/gim, "").replace(/\n{3,}/g, "\n\n").trim();
+    copy(raw || bodyOf(msg).innerText, btn);
     return;
   }
   const box = /** @type {HTMLElement | null} */ (btn.closest(".code"));
@@ -600,19 +630,12 @@ function handle(/** @type {any} */ msg) {
     }
     case "assistantStart":
       currentText = "";
-      current = addMessage(
-        "assistant",
-        `<span class="who">Jarvis</span><span class="model">${esc(msg.model || "")}</span>`,
+      current = assistantMessage(
+        msg,
         msg.loading ? `${TYPING}<span class="loading-note">Loading the model on the server — the first reply can take a while…</span>` : TYPING,
       );
-      current.dataset.id = String(msg.id);
-      if (msg.agent) {
-        current.classList.add("agent");
-        current.querySelector(".msg-body")?.insertAdjacentHTML(
-          "beforebegin",
-          '<details class="steps"><summary><span class="phase">Starting the agents…</span><span class="count"></span></summary><div class="steps-list"></div></details>',
-        );
-      }
+      current.classList.add("live");
+      current.querySelector(".steps .phase").textContent = msg.agent ? "Starting the agents…" : "Waiting for the model…";
       setBusy(true);
       refreshRegenerate();
       break;
@@ -626,12 +649,13 @@ function handle(/** @type {any} */ msg) {
     case "assistantEnd":
       renderCurrent(true);
       if (current) {
+        current.classList.remove("live");
         current.dataset.raw = currentText;
-        const steps = current.querySelector(".steps");
-        if (steps) {
-          const n = steps.querySelectorAll(".steps-list > div").length;
-          steps.querySelector(".phase").textContent = n ? "Steps" : "No tool steps";
-          if (!currentText && !msg.failed) bodyOf(current).innerHTML = '<p class="muted">The agents finished without a message.</p>';
+        const steps = finishSteps(current);
+        if (!currentText.trim() && !msg.failed && !msg.stopped) {
+          bodyOf(current).innerHTML = `<p class="muted">${current.classList.contains("agent") ? "The agents finished without a message." : "No answer."}</p>`;
+        } else if (!currentText.trim()) {
+          bodyOf(current).innerHTML = "";
         }
         const note = msg.stopped ? '<span class="note">Stopped</span>' : msg.note ? `<span class="note">${esc(msg.note)}</span>` : "";
         if (msg.failed && !currentText && !steps) current.remove();
@@ -653,16 +677,15 @@ function handle(/** @type {any} */ msg) {
       updateMode();
       addMessage("error", "", "<p>Agent mode needs this VS Code paired with the Jarvis server. Use <b>Pair device</b> above the input (or <i>Jarvis: Pair Device</i>).</p>");
       break;
-    case "agentPhase": {
+    case "phase": {
       const el = messages.querySelector(`.msg[data-id="${msg.id}"] .steps .phase`);
       if (el) el.textContent = msg.text;
       break;
     }
-    case "agentStep": {
-      const steps = messages.querySelector(`.msg[data-id="${msg.id}"] .steps`);
-      if (!steps) break;
-      steps.querySelector(".steps-list").insertAdjacentHTML("beforeend", `<div class="${msg.step.ok ? "" : "fail"}">${esc(msg.step.label)}</div>`);
-      steps.querySelector(".count").textContent = ` · ${steps.querySelectorAll(".steps-list > div").length}`;
+    case "step": {
+      const el = /** @type {HTMLElement | null} */ (messages.querySelector(`.msg[data-id="${msg.id}"]`));
+      if (!el) break;
+      addStep(el, msg.step);
       scrollDown();
       break;
     }
@@ -691,13 +714,6 @@ function handle(/** @type {any} */ msg) {
       perm.classList.add(d === "Denied" ? "denied" : "allowed");
       break;
     }
-    case "toolResults":
-      addMessage(
-        "tools",
-        "",
-        msg.items.map((/** @type {any} */ r) => `<div class="${r.ok ? "ok" : "fail"}">${r.ok ? "✓" : "✗"} ${esc(r.label)}</div>`).join(""),
-      );
-      break;
     case "applied": {
       const box = messages.querySelector(`.msg[data-id="${msg.msgId}"] .code[data-block="${msg.block}"]`);
       const btn = box?.querySelector(msg.inserted ? ".insert" : ".apply");
@@ -727,15 +743,10 @@ function handle(/** @type {any} */ msg) {
       handle({ type: "cleared" });
       for (const item of msg.items) {
         if (item.role === "user") handle({ type: "userMessage", text: item.text, contextLabel: item.contextLabel });
-        else if (item.role === "tools") handle({ type: "toolResults", items: item.items });
         else if (item.role === "assistant") {
-          const el = addMessage(
-            "assistant",
-            `<span class="who">Jarvis</span><span class="model">${esc(item.model || "")}</span>`,
-            render(item.text, true),
-          );
+          const el = assistantMessage(item, item.text.trim() ? render(item.text, true) : "");
           el.dataset.raw = item.text;
-          el.dataset.id = String(item.id ?? -1);
+          finishSteps(el);
           el.insertAdjacentHTML("beforeend", assistantFooter("", fmtStats(item.stats)));
         }
       }

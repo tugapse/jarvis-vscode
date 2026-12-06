@@ -3,7 +3,7 @@ import { ChatMessage, JarvisClient, SessionInfo, SessionRef } from "../api/clien
 import { generateCommitMessage } from "../commit";
 import { ContextMode, EditorContext, contextFor, contextLabels } from "../context";
 import { EditProposals, EditTarget } from "../edits";
-import { Conversation, ConversationStore, SESSION_FOLDER, TASKS_SESSION, conversationFromSession, newConversationId, titleFrom } from "../history";
+import { AssistantItem, Conversation, ConversationStore, SESSION_FOLDER, Step, TASKS_SESSION, conversationFromSession, newConversationId, titleFrom } from "../history";
 import { parseToolCalls, runTools, toolResultsMessage } from "../tools";
 import { runAgentTurn } from "./agent";
 import { CodeApplier } from "./apply";
@@ -424,74 +424,88 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     await this.runConversation();
   }
 
-  /** Streams replies; when a reply calls tools, runs them, sends the results and asks again. */
+  private phase(id: number, text: string): void {
+    this.post({ type: "phase", id, text });
+  }
+
+  private step(id: number, step: Step): void {
+    this.post({ type: "step", id, step });
+  }
+
+  /**
+   * One reply per prompt: streams the model's answer and, while it calls tools, runs them, shows
+   * them as steps of the same reply, sends the results and streams the next round into it.
+   */
   private async runConversation(): Promise<void> {
     const abort = new AbortController();
     this.abort = abort;
-    try {
-      const system = await this.systemPrompt();
-      for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-        const reply = await this.streamReply(system, abort);
-        if (reply === null) return;
-        const calls = parseToolCalls(reply);
-        if (!calls.length) return;
-        if (round === MAX_TOOL_ROUNDS) {
-          this.post({ type: "error", message: `Stopped after ${MAX_TOOL_ROUNDS} rounds of tool calls.` });
-          return;
-        }
-        const results = await runTools(calls);
-        if (abort.signal.aborted) return;
-        const items = results.map((r) => ({ ok: r.ok, label: r.label }));
-        this.post({ type: "toolResults", items });
-        this.conv.transcript.push({ role: "tools", items });
-        this.conv.history.push({ role: "user", content: toolResultsMessage(results) });
-      }
-    } finally {
-      this.abort = undefined;
-      void this.store.save(this.conv);
-    }
-  }
-
-  /** Streams one assistant reply into a new chat message; returns its text, or null if stopped/failed. */
-  private async streamReply(system: string, abort: AbortController): Promise<string | null> {
     const msgId = ++this.msgCounter;
     this.turnTargets.set(msgId, this.lastTargets);
     const model = await this.effectiveModel();
     const modelLabel = model ?? this.loadedModel ?? "";
     this.post({ type: "assistantStart", id: msgId, model: modelLabel || "default", loading: this.coldStart });
+    const turn: AssistantItem = { role: "assistant", text: "", model: modelLabel, id: msgId, steps: [] };
+    const outcome: { stopped?: boolean; failed?: boolean; note?: string } = {};
     const started = Date.now();
     let tokens = 0;
-    let reply = "";
     try {
-      await this.getClient().chatStream(this.conv.history, {
-        model,
-        session: this.session(),
-        systemPrompt: system,
-        signal: abort.signal,
-        onToken: (text) => {
-          reply += text;
-          tokens++;
-          this.post({ type: "token", text });
-        },
-      });
-      const stats = { ms: Date.now() - started, tokens };
-      this.conv.history.push({ role: "assistant", content: reply });
-      this.conv.transcript.push({ role: "assistant", text: reply, model: modelLabel, id: msgId, stats });
-      this.post({ type: "assistantEnd", stats });
-      return reply;
-    } catch (err) {
-      const stats = { ms: Date.now() - started, tokens };
-      if (abort.signal.aborted) {
-        if (reply) {
-          this.conv.history.push({ role: "assistant", content: reply });
-          this.conv.transcript.push({ role: "assistant", text: reply, model: modelLabel, id: msgId, stats });
+      const system = await this.systemPrompt();
+      for (let round = 0; ; round++) {
+        this.phase(msgId, round ? "Reading the results…" : "Thinking…");
+        if (round && turn.text) {
+          turn.text += "\n\n";
+          this.post({ type: "token", text: "\n\n" });
         }
-        this.post({ type: "assistantEnd", stopped: true, stats });
-      } else {
-        this.post({ type: "assistantEnd", failed: true });
-        this.post({ type: "error", message: (err as Error).message });
+        let reply = "";
+        try {
+          await this.getClient().chatStream(this.conv.history, {
+            model,
+            session: this.session(),
+            systemPrompt: system,
+            signal: abort.signal,
+            onToken: (text) => {
+              if (!reply) this.phase(msgId, "Writing…");
+              reply += text;
+              turn.text += text;
+              tokens++;
+              this.post({ type: "token", text });
+            },
+          });
+        } catch (err) {
+          if (reply) this.conv.history.push({ role: "assistant", content: reply });
+          if (abort.signal.aborted) outcome.stopped = true;
+          else {
+            outcome.failed = true;
+            this.post({ type: "error", message: (err as Error).message });
+          }
+          return;
+        }
+        this.conv.history.push({ role: "assistant", content: reply });
+        const calls = parseToolCalls(reply);
+        if (!calls.length) return;
+        if (round === MAX_TOOL_ROUNDS) {
+          outcome.note = `Stopped after ${MAX_TOOL_ROUNDS} rounds of tool calls`;
+          return;
+        }
+        this.phase(msgId, `Running ${calls.map((c) => `${c.name} ${c.arg}`).join(", ").slice(0, 100)}…`);
+        const results = await runTools(calls);
+        if (abort.signal.aborted) {
+          outcome.stopped = true;
+          return;
+        }
+        for (const r of results) {
+          const step = { ok: r.ok, label: r.label };
+          turn.steps!.push(step);
+          this.step(msgId, step);
+        }
+        this.conv.history.push({ role: "user", content: toolResultsMessage(results) });
       }
-      return null;
+    } finally {
+      turn.stats = { ms: Date.now() - started, tokens };
+      if (turn.text || turn.steps!.length) this.conv.transcript.push(turn);
+      this.post({ type: "assistantEnd", stats: turn.stats, ...outcome });
+      this.abort = undefined;
+      void this.store.save(this.conv);
     }
   }
 
@@ -563,8 +577,15 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         (id) => (this.runId = id),
       );
       if (result.sessionId) this.conv.agentSession = result.sessionId;
-      this.conv.transcript.push({ role: "assistant", text: result.text, model: `${model ?? ""} · agent`, id: msgId, stats: result.stats });
-      if (result.steps.length) this.conv.transcript.push({ role: "tools", items: result.steps });
+      this.conv.transcript.push({
+        role: "assistant",
+        text: result.text,
+        model: `${model ?? ""} · agent${pipeline ? ` (${pipeline})` : ""}`,
+        id: msgId,
+        stats: result.stats,
+        steps: result.steps,
+        agent: true,
+      });
       const stopped = result.reason === "cancelled";
       this.post({ type: "assistantEnd", stats: result.stats, stopped, note: stopped ? undefined : reasonNote(result.reason) });
     } catch (err) {
@@ -597,22 +618,21 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.post({ type: "assistantStart", id: msgId, model: `${model ?? "default"} · commit task`, loading: this.coldStart });
     const started = Date.now();
     let tokens = 0;
+    this.phase(msgId, "Reading your changes…");
     try {
       const result = await generateCommitMessage(this.getClient(), this.extensionUri, {
         model,
         session: TASKS_SESSION,
         signal: abort.signal,
         onToken: (text) => {
+          if (!tokens) this.phase(msgId, "Writing…");
           tokens++;
           this.post({ type: "token", text });
         },
       });
       result.repo.inputBox.value = result.message;
+      this.step(msgId, { ok: true, label: `Written to the Source Control message box (${result.staged ? "staged changes" : "nothing staged: all changes"})` });
       this.post({ type: "assistantEnd", stats: { ms: Date.now() - started, tokens } });
-      this.post({
-        type: "toolResults",
-        items: [{ ok: true, label: `Written to the Source Control message box (${result.staged ? "staged changes" : "nothing staged: all changes"})` }],
-      });
     } catch (err) {
       this.post({ type: "assistantEnd", failed: !abort.signal.aborted, stopped: abort.signal.aborted });
       if (!abort.signal.aborted) this.post({ type: "error", message: `Commit message: ${(err as Error).message}` });
