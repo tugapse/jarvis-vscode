@@ -5,6 +5,9 @@
 ### Features
 - feat: The live phase line of agent replies shows what the agent is doing (its latest narration, e.g. "Checking requirements_dev.txt…") instead of a generic "writing…"; "writing the answer…" while the reply streams
 
+### Bug Fixes
+- fix: /tests asks for the test file as a code block with its path, so the read-only chat agent answers with the file instead of trying write_file
+
 ## [v0.8.1] - 2026-12-06
 
 ### Bug Fixes

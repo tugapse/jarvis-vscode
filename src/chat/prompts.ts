@@ -57,6 +57,6 @@ export const SLASH_PROMPTS: Record<string, string> = {
   "/explain": "Explain what this code does, step by step, and point out anything surprising.",
   "/fix": "Find the bugs in this code and fix them. Use patch blocks for the changes and say briefly what each fix does.",
   "/doc": "Add documentation comments / docstrings to this code, in the style of its language. Use patch blocks.",
-  "/tests": "Write unit tests for this code, using the test framework the project already uses (look for it if needed).",
+  "/tests": "Write unit tests for this code, using the test framework the project already uses (look for it if needed). Give the whole test file in a code block whose info line is the language and its path (e.g. ```python tests/test_app.py), so it can be applied with one click.",
   "/review": "Review this code: bugs, edge cases, security, readability. List the problems by severity, most severe first.",
 };
