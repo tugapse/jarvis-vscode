@@ -2,7 +2,7 @@
   "name": "jarvis-vscode",
   "displayName": "Jarvis",
   "description": "Chat with your Jarvis Brain Server from VS Code.",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "publisher": "tugapse",
   "license": "MIT",
   "repository": {
@@ -184,11 +184,6 @@
           ],
           "default": "auto",
           "description": "Who answers in Chat mode: the Jarvis chat agent on the server (pipeline 'chat') or the model with the extension's own tools."
-        },
-        "jarvis.agentPipeline": {
-          "type": "string",
-          "default": "",
-          "description": "Agent pipeline for agent mode (empty = the server's default pipeline)."
         },
         "jarvis.healthIntervalSeconds": {
           "type": "number",

@@ -93,6 +93,8 @@ export interface Pipeline {
   name: string;
   title?: string;
   description?: string;
+  /** Slash command that switches to this pipeline ("/plan"); servers before ai v3.31 don't send it. */
+  command?: string | null;
 }
 
 export interface AgentRunRequest {
@@ -104,6 +106,8 @@ export interface AgentRunRequest {
   on_busy?: "wait" | "fail" | "force";
   /** Extra instructions appended to every agent's system prompt (server API level 5). */
   system_prompt?: string;
+  /** "compact": compress the context of `session_id` and consolidate memory (API level 7). */
+  action?: "run" | "compact";
 }
 
 /** One event of an agent run (SSE). Every event has a `seq`. */
@@ -260,8 +264,10 @@ export class JarvisClient {
     await this.request(`/api/v1/agent/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" }, 10000);
   }
 
-  async modelConfigs(): Promise<ModelConfig[]> {
-    const res = await this.request("/api/v1/model-configs", {}, 10000);
+  /** Model configs of the server; `folder` lists only those under it ("agents"). */
+  async modelConfigs(folder?: string): Promise<ModelConfig[]> {
+    const query = folder ? `?folder=${encodeURIComponent(folder)}` : "";
+    const res = await this.request(`/api/v1/model-configs${query}`, {}, 10000);
     return (await res.json()) as ModelConfig[];
   }
 

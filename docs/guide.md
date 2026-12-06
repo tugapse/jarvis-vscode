@@ -3,7 +3,7 @@
 How to set the extension up, what each part does and what happens behind it. The
 [README](../README.md) has the short version.
 
-> Written for v0.8.1, with ai v3.30. Changes per version: [CHANGELOG](../CHANGELOG.md).
+> Written for v0.9.0, with ai v3.31. Changes per version: [CHANGELOG](../CHANGELOG.md).
 
 ## 1. How it fits together
 
@@ -34,7 +34,7 @@ must be in the Brain's `SERVER_TRUSTED_NETWORKS` (LAN and Tailscale are trusted 
 ## 2. Install
 
 ```bash
-code --install-extension jarvis-vscode-0.8.1.vsix
+code --install-extension jarvis-vscode-0.9.0.vsix
 ```
 
 Then set `jarvis.serverUrl` (Settings → *Jarvis*) and reload the window. The status bar shows
@@ -60,15 +60,22 @@ Open it from the Activity Bar (Jarvis icon), the status bar, or *Jarvis: Open Ch
 
 **One reply per question.** Every answer, in Chat and Agent mode, shows the same thing:
 
-- a live **phase** line while it works ("Thinking…", "Running read_file src/app.ts…", "Writing…");
+- a live **phase** line while it works: what the agent says it is doing ("Checking requirements_dev.txt…"), the tool running ("Running read_file src/app.ts…"), then "Writing the answer…";
 - a collapsible **Steps** list: each tool used, with its argument and status (failed tools are marked);
 - the answer, streamed as it is written (Markdown, tables, highlighted code, collapsible `<think>`);
 - approval cards when an agent wants to run a risky tool;
 - model, time and ≈tokens/s at the end, with **Copy** (tool blocks left out) and, for the last chat
   reply, **↻ Regenerate**. **Stop** cancels at any time.
 
+**The context bar** above the input shows how full the context is, like the web UI's CTX gauge:
+`ctx 23% · step 3/24 · agent` while and after an agent reply (the run's context use before its last
+model call, and its step), or `ctx 12% · 2,880 / 24,000 tok · chat` after a local chat reply (the
+prompt over the model's window). It turns orange from 70% and red from 90%; then `/compact` makes
+room. It is kept per conversation.
+
 **Below the input** three small selectors: *context* (📄), *model* (with the server status dot and
-*⟳ Reload list*), and *persona* (👤, Chat mode) or *pipeline* (Agent mode). A chip above the input
+*⟳ Reload list*), and *persona* (👤, Chat mode). The model list shows only the server's **agent
+models** (`models/agents/`), since replies come from agent runs. A chip above the input
 shows what context will be sent:
 
 | Context | Sent with the question |
@@ -78,7 +85,15 @@ shows what context will be sent:
 | Visible editors | every visible editor |
 
 **Slash commands** (type `/`): `/explain`, `/fix`, `/doc`, `/tests`, `/review` (with the current
-context), `/commit` (commit message), `/new` (new conversation).
+context), `/commit` (commit message), `/new` (new conversation), `/compact` (as in the TUI: the
+server compresses the context of this conversation's session, the active pipeline's or else the
+current mode's, and consolidates long-term memory; needs ai v3.31), and the **pipeline shortcuts** of
+the server, as in the `ai agent` TUI: `/plan` (talk an idea through into a plan) and `/knowledge`
+(answers from the knowledge and memory of all your projects). A shortcut switches the conversation
+to that pipeline, with its own session, and the text after it is sent as the first message
+(`/plan add dark mode`). While it is active a highlighted pill shows its name, every message goes to
+it (in Chat and Agent mode), and **×** on the pill (or `/new`) leaves it. Any pipeline with a
+`"command"` in its file gets a shortcut; it needs a paired device and an open folder, like Agent mode.
 
 **Editor commands:** select code, right-click → *Jarvis: Explain Selection* or *Ask Jarvis…*.
 
@@ -121,7 +136,8 @@ Force one engine with `jarvis.chatEngine`: `agents` (errors instead of falling b
 Switch the mode pill to **Agent**. The Jarvis agents (the same pipelines as `ai agent` and the web
 UI) work in the open workspace folder with their full tools.
 
-- **Pipeline pill:** default, small, multi, plan… (`jarvis.agentPipeline` sets the default).
+- **Pipeline:** always the server's default one (Chat mode always uses `chat`). Other pipelines
+  are reached with their slash command (`/plan`, `/knowledge`; section 5).
 - **Approvals:** risky tools (`write_file`, `execute_command`, …) show a card with a preview and
   **Allow / Always / Deny**. Nothing runs without your answer; the server denies after 10 minutes.
 - Agent turns of a conversation continue the same agent session; **Stop** cancels the run on the
@@ -163,7 +179,6 @@ Click it to open the chat. It is checked every `jarvis.healthIntervalSeconds`.
 | `jarvis.serverUrl` | `http://localhost:9999` | Brain Server or relay URL |
 | `jarvis.model` | `""` | Model config key (empty = the server's loaded/default model) |
 | `jarvis.persona` | `""` | Server system prompt used as persona, e.g. `system-prompt/agents/jarvis` |
-| `jarvis.agentPipeline` | `""` | Agent pipeline (empty = the server's default) |
 | `jarvis.chatEngine` | `auto` | Who answers in Chat mode: `auto`, `agents` or `local` |
 | `jarvis.healthIntervalSeconds` | `30` | Status bar check interval |
 

@@ -346,6 +346,22 @@ details.think .think-body { padding: 4px 0 2px 12px; border-left: 2px solid var(
   cursor: pointer;
 }
 .pill select:focus-visible { outline: none; }
+/* The pipeline the conversation was switched to (/plan): highlighted, × leaves it. */
+.pipeline-pill {
+  cursor: default;
+  font-size: 0.85em;
+  color: var(--vscode-textLink-foreground);
+  border: 1px solid var(--vscode-textLink-foreground);
+}
+.pipeline-pill .pill-x {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 3px;
+  font-size: 1.1em;
+  line-height: 1;
+}
 .pill select option, .pill select optgroup {
   color: var(--vscode-dropdown-foreground);
   background: var(--vscode-dropdown-background);
@@ -367,6 +383,37 @@ button.stop {
   background: var(--vscode-button-secondaryBackground);
 }
 
+/* Context use of the last reply (like the web UI's CTX gauge); orange from 70%, red from 90%. */
+.ctx-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78em;
+  color: var(--vscode-descriptionForeground);
+  padding: 1px 2px 2px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.ctx-bar[hidden] { display: none; }
+.ctx-gauge {
+  flex: 0 0 60px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--vscode-progressBar-background, #0e70c0);
+  background: color-mix(in srgb, var(--vscode-descriptionForeground) 25%, transparent);
+}
+.ctx-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--vscode-progressBar-background, #0e70c0);
+  transition: width 0.3s ease;
+}
+.ctx-bar.warn .ctx-fill { background: var(--vscode-editorWarning-foreground, #cca700); }
+.ctx-bar.full .ctx-fill { background: var(--vscode-editorError-foreground, #f14c4c); }
+.ctx-bar.warn, .ctx-bar.full { color: var(--vscode-foreground); }
+#ctxText { overflow: hidden; text-overflow: ellipsis; }
 .context-line {
   display: flex;
   align-items: center;
@@ -433,7 +480,7 @@ button.stop {
   font-size: 0.85em;
   color: var(--vscode-descriptionForeground);
 }
-.steps summary { cursor: pointer; user-select: none; }
+.steps summary { cursor: pointer; user-select: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .steps .phase { font-style: italic; }
 .msg.live .steps .phase::before {
   content: "";

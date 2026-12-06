@@ -18,7 +18,10 @@ agents work on your workspace. The extension is just another client of `ai serve
 - **Changing code:** Apply / Insert / Copy on code blocks, diffs with accept/reject, SEARCH/REPLACE
   patches.
 - **Context** picker (selection, active file, visible editors), **slash commands** (`/explain`,
-  `/fix`, `/doc`, `/tests`, `/review`, `/commit`, `/new`), personas, images for vision models.
+  `/fix`, `/doc`, `/tests`, `/review`, `/commit`, `/compact`, `/new`), personas, images for vision models.
+- **Context bar** above the input (ctx %, agent step, tokens / window), as in the web UI.
+- **Pipeline shortcuts** as in the TUI: `/plan` and `/knowledge` switch the conversation to that
+  pipeline until you leave it (× on its pill).
 - **Sessions** saved locally and on the server; **commit messages** from the Source Control title
   bar; server health and context usage in the status bar.
 
@@ -26,7 +29,7 @@ agents work on your workspace. The extension is just another client of `ai serve
 
 1. Run a Brain Server on the GPU machine (`ai server`) and, on this machine, a relay so agents
    work on your files: `ai server --relay http://gpu-box:9999`.
-2. Install: `code --install-extension jarvis-vscode-0.8.1.vsix`.
+2. Install: `code --install-extension jarvis-vscode-0.9.0.vsix`.
 3. Set `jarvis.serverUrl` to `http://localhost:9999` (the relay) and reload the window.
 4. *Jarvis: Pair Device* and type the 6-digit code the server prints, for agents and the chat agent.
 
@@ -43,7 +46,6 @@ Requirements: ai v3.29+ for the chat agent, v3.30+ for several agent runs at onc
 | `jarvis.serverUrl` | `http://localhost:9999` | Brain Server or relay URL |
 | `jarvis.model` | `""` | Model config key (empty = the server's loaded/default model) |
 | `jarvis.persona` | `""` | Server system prompt used as persona, e.g. `system-prompt/agents/jarvis` |
-| `jarvis.agentPipeline` | `""` | Agent pipeline (empty = the server's default) |
 | `jarvis.chatEngine` | `auto` | Who answers in Chat mode: `auto`, `agents` (the server's chat agent) or `local` (the extension's own tools) |
 | `jarvis.healthIntervalSeconds` | `30` | Status bar check interval |
 

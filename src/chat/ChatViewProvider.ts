@@ -4,7 +4,7 @@ import { ChatMessage, JarvisApiError, JarvisClient, SessionInfo, SessionRef } fr
 import { generateCommitMessage } from "../commit";
 import { ContextMode, EditorContext, contextFor, contextLabels } from "../context";
 import { EditProposals, EditTarget } from "../edits";
-import { AssistantItem, Conversation, ConversationStore, SESSION_FOLDER, Step, TASKS_SESSION, conversationFromSession, newConversationId, titleFrom } from "../history";
+import { AssistantItem, ContextInfo, Conversation, ConversationStore, SESSION_FOLDER, Step, TASKS_SESSION, conversationFromSession, newConversationId, titleFrom } from "../history";
 import { parseToolCalls, runTools, toolResultsMessage } from "../tools";
 import { runAgentTurn } from "./agent";
 import { CodeApplier } from "./apply";
@@ -13,7 +13,7 @@ import { BASE_PROMPT, DEFAULT_SYSTEM_PROMPT, RULES, SLASH_PROMPTS, TOOLS_REMINDE
 type FromWebview =
   | { type: "ready" }
   | { type: "send"; text: string; contextMode: ContextMode; images?: string[]; mode?: "chat" | "agent" }
-  | { type: "setPipeline"; pipeline: string }
+  | { type: "leavePipeline" }
   | { type: "permission"; requestId: string; decision: "yes" | "no" | "always" }
   | { type: "pair" }
   | { type: "stop" }
@@ -27,6 +27,19 @@ type FromWebview =
   | { type: "insert"; msgId: number; block: number; code: string };
 
 const MAX_TOOL_ROUNDS = 8;
+/** Models folder the model list shows: replies come from agent runs. */
+const AGENT_MODELS_FOLDER = "agents";
+/** Pipeline shortcuts for servers that don't list `command` yet (before ai v3.31), as in the TUI. */
+const BUILTIN_COMMANDS = new Set(["/new", "/clear", "/commit", "/compact"]);
+/** Server API level that compacts sessions (agent runs with `action: "compact"`, ai v3.31). */
+const COMPACT_API_LEVEL = 7;
+const DEFAULT_PIPELINE_COMMANDS: Record<string, string> = { plan: "/plan", knowledge: "/knowledge" };
+
+interface PipelineCommand {
+  cmd: string;
+  name: string;
+  desc: string;
+}
 /** Server API level that has the chat pipeline, `system_prompt` and `answer_token` events. */
 const AGENT_CHAT_API_LEVEL = 5;
 /** From this API level (ai v3.30) agent runs go side by side; a 409 is the run limit, a model swap or this session busy. */
@@ -72,6 +85,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private agentChatBlocked?: string;
   private visionModels = new Set<string>();
   private personaCache = new Map<string, string>();
+  /** Slash commands of the server's pipelines (/plan → plan), refreshed with the pairing state. */
+  private pipelineCommands = new Map<string, PipelineCommand>();
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -109,6 +124,36 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.turnTargets.clear();
     this.lastPromptIndex = -1;
     this.post({ type: "cleared" });
+    this.post({ type: "pipeline", name: null });
+    this.post({ type: "context", context: null });
+  }
+
+  /** Keeps the conversation's context use for the bar above the input (undefined: not known). */
+  private setContext(context: ContextInfo | undefined): void {
+    this.conv.context = context;
+    this.post({ type: "context", context: context ?? null });
+  }
+
+  /** After a local chat reply: the loaded model's prompt tokens over its window (GET /api/v1/stats). */
+  private async localChatContext(): Promise<void> {
+    const conv = this.conv;
+    try {
+      const s = await this.getClient().stats();
+      if (!s.active || !s.window || conv !== this.conv) return;
+      this.setContext({ percent: Math.round(s.usage_percent), tokens: s.prompt_tokens, window: s.window, source: "chat" });
+      void this.store.save(conv);
+    } catch {
+      // the bar keeps what it had
+    }
+  }
+
+  /** Switches the conversation to a pipeline (its slash command) or back (undefined), with a new session. */
+  private setPipeline(name: string | undefined): void {
+    if (this.conv.pipeline !== name) this.conv.pipelineSession = undefined;
+    this.conv.pipeline = name;
+    void this.store.save(this.conv);
+    const p = name ? [...this.pipelineCommands.values()].find((c) => c.name === name) : undefined;
+    this.post({ type: "pipeline", name: name ?? null, title: p?.desc, cmd: p?.cmd });
   }
 
   /** Tells the webview whether the server is up (from the status bar health check). */
@@ -218,7 +263,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.lastTargets = [];
     this.msgCounter = Math.max(this.msgCounter, ...this.conv.transcript.map((t) => (t.role === "assistant" ? t.id ?? 0 : 0)));
     await vscode.commands.executeCommand(`${ChatViewProvider.viewId}.focus`);
-    this.whenReady(() => this.post({ type: "restore", items: this.conv.transcript }));
+    this.whenReady(() => {
+      this.post({ type: "restore", items: this.conv.transcript });
+      this.post({ type: "pipeline", name: this.conv.pipeline ?? null });
+      this.post({ type: "context", context: this.conv.context ?? null });
+    });
   }
 
   private session(): SessionRef {
@@ -248,14 +297,17 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         this.ready = true;
         this.pushContext();
         if (this.conv.transcript.length) this.post({ type: "restore", items: this.conv.transcript });
+        this.post({ type: "pipeline", name: this.conv.pipeline ?? null });
+        this.post({ type: "context", context: this.conv.context ?? null });
         void this.loadModels();
         void this.loadPersonas();
         void this.refreshAuth();
         this.queue.splice(0).forEach((fn) => fn());
         break;
       case "send":
-        if (msg.mode === "agent" && !msg.text.startsWith("/")) await this.runAgent(msg.text, contextFor(msg.contextMode));
-        else await this.onSend(msg.text, msg.contextMode, msg.images ?? []);
+        if (this.conv.pipeline && !msg.text.startsWith("/")) await this.runAgent(msg.text, contextFor(msg.contextMode), this.conv.pipeline);
+        else if (msg.mode === "agent" && !msg.text.startsWith("/")) await this.runAgent(msg.text, contextFor(msg.contextMode));
+        else await this.onSend(msg.text, msg.contextMode, msg.images ?? [], msg.mode ?? "chat");
         break;
       case "stop":
         this.abort?.abort();
@@ -264,8 +316,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
           this.getClient().cancelRun(id).catch(() => undefined);
         }
         break;
-      case "setPipeline":
-        await vscode.workspace.getConfiguration("jarvis").update("agentPipeline", msg.pipeline, vscode.ConfigurationTarget.Global);
+      case "leavePipeline":
+        this.setPipeline(undefined);
         break;
       case "permission":
         if (this.runId) {
@@ -318,7 +370,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     const selected = this.config("model", "");
     try {
       const client = this.getClient();
-      const [models, health] = await Promise.all([client.modelConfigs(), client.brainHealth()]);
+      // Only the agent models: chat and agent replies all go through agent runs.
+      const [models, health] = await Promise.all([client.modelConfigs(AGENT_MODELS_FOLDER), client.brainHealth()]);
       this.loadedModel = health.loaded ? health.model : null;
       const loadable = models.filter((m) => m.loadable);
       this.visionModels = new Set(loadable.filter((m) => m.vision).map((m) => m.key));
@@ -394,12 +447,19 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   // ---------------------------------------------------------------- sending
 
-  private async onSend(text: string, mode: ContextMode, images: string[]): Promise<void> {
+  private async onSend(text: string, mode: ContextMode, images: string[], engine: "chat" | "agent" = "chat"): Promise<void> {
     const slash = text.match(/^(\/\w+)\b\s*([\s\S]*)$/);
     if (slash) {
       const [, cmd, rest] = slash;
       if (cmd === "/new" || cmd === "/clear") return this.newChat();
       if (cmd === "/commit") return this.commit();
+      if (cmd === "/compact") return this.compact(engine);
+      const pipeline = this.pipelineCommands.get(cmd);
+      if (pipeline) {
+        this.setPipeline(pipeline.name);
+        if (rest.trim()) await this.runAgent(rest.trim(), contextFor(mode), pipeline.name, text);
+        return;
+      }
       const template = SLASH_PROMPTS[cmd];
       if (template) {
         const context = contextFor(mode === "none" ? "active" : mode);
@@ -517,6 +577,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         (id) => (this.runId = id),
       );
       if (result.sessionId) this.conv.chatSession = result.sessionId;
+      this.setContext(result.context);
       this.conv.history.push({ role: "assistant", content: result.text });
       this.conv.transcript.push({ role: "assistant", text: result.text, model: label, id: msgId, stats: result.stats, steps: result.steps, agent: true });
       const stopped = result.reason === "cancelled";
@@ -636,6 +697,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       this.post({ type: "assistantEnd", stats: turn.stats, ...outcome });
       this.abort = undefined;
       void this.store.save(this.conv);
+      void this.localChatContext();
     }
   }
 
@@ -644,7 +706,6 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   /** Tells the webview whether this device is paired and which agent pipelines exist. */
   async refreshAuth(): Promise<void> {
     const client = this.getClient();
-    const pipeline = this.config("agentPipeline", "");
     this.agentChatBlocked = undefined;
     try {
       this.apiLevel = (await client.health()).api_level ?? 0;
@@ -652,20 +713,22 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       this.apiLevel = 0;
     }
     if (!client.paired) {
-      this.post({ type: "auth", paired: false, pipelines: [], pipeline });
+      this.pipelineCommands.clear();
+      this.post({ type: "auth", paired: false, commands: [] });
       return;
     }
     try {
       const pipelines = await client.pipelines();
-      this.post({
-        type: "auth",
-        paired: true,
-        pipelines: pipelines.map((p) => ({ value: p.name, label: p.title ? `${p.name} · ${p.title}` : p.name })),
-        pipeline,
-      });
+      this.pipelineCommands.clear();
+      for (const p of pipelines) {
+        const cmd = (p.command === undefined ? DEFAULT_PIPELINE_COMMANDS[p.name] : p.command) ?? "";
+        if (!/^\/\w[\w-]*$/.test(cmd) || this.pipelineCommands.has(cmd) || SLASH_PROMPTS[cmd] || BUILTIN_COMMANDS.has(cmd)) continue;
+        this.pipelineCommands.set(cmd, { cmd, name: p.name, desc: p.title || p.name });
+      }
+      this.post({ type: "auth", paired: true, commands: [...this.pipelineCommands.values()] });
     } catch (err) {
       const msg = (err as Error).message;
-      this.post({ type: "auth", paired: !/401|403/.test(msg), pipelines: [], pipeline, error: msg });
+      this.post({ type: "auth", paired: !/401|403/.test(msg), commands: [], error: msg });
     }
   }
 
@@ -677,7 +740,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   }
 
   /** Agent mode: the Jarvis agents work in the workspace (on the server or relay machine). */
-  private async runAgent(prompt: string, context: EditorContext | null): Promise<void> {
+  /**
+   * `pipeline`: a pipeline the conversation was switched to (/plan), with its own session; without
+   * it the server's default pipeline continues the conversation's agent session.
+   */
+  private async runAgent(prompt: string, context: EditorContext | null, pipeline?: string, shown = prompt): Promise<void> {
     if (this.abort) {
       this.post({ type: "error", message: "Jarvis is still working — stop it first." });
       return;
@@ -693,30 +760,34 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       return;
     }
     const where = context ? `\n\n(The user is looking at ${context.label} in the editor.)` : "";
-    if (!this.conv.transcript.length) this.conv.title = titleFrom(prompt);
-    this.conv.transcript.push({ role: "user", text: prompt, contextLabel: context?.label });
-    this.post({ type: "userMessage", text: prompt, contextLabel: context?.label, agent: true });
+    if (!this.conv.transcript.length) this.conv.title = titleFrom(shown);
+    this.conv.transcript.push({ role: "user", text: shown, contextLabel: context?.label });
+    this.post({ type: "userMessage", text: shown, contextLabel: context?.label, agent: true });
 
     const abort = new AbortController();
     this.abort = abort;
     const msgId = ++this.msgCounter;
     const model = await this.effectiveModel();
-    const pipeline = this.config("agentPipeline", "") || undefined;
-    this.post({ type: "assistantStart", id: msgId, model: `${model ?? "default"} · agent${pipeline ? ` (${pipeline})` : ""}`, agent: true, loading: this.coldStart });
+    const label = `${model ?? "default"} · ${pipeline ?? "agent"}`;
+    this.post({ type: "assistantStart", id: msgId, model: label, agent: true, loading: this.coldStart });
     try {
       const result = await runAgentTurn(
         client,
-        { prompt: prompt + where, pipeline, model, cwd, session_id: this.conv.agentSession },
+        { prompt: prompt + where, pipeline, model, cwd, session_id: pipeline ? this.conv.pipelineSession : this.conv.agentSession },
         (m) => this.post(m),
         msgId,
         abort.signal,
         (id) => (this.runId = id),
       );
-      if (result.sessionId) this.conv.agentSession = result.sessionId;
+      if (result.sessionId) {
+        if (pipeline) this.conv.pipelineSession = result.sessionId;
+        else this.conv.agentSession = result.sessionId;
+      }
+      this.setContext(result.context);
       this.conv.transcript.push({
         role: "assistant",
         text: result.text,
-        model: `${model ?? ""} · agent${pipeline ? ` (${pipeline})` : ""}`,
+        model: label,
         id: msgId,
         stats: result.stats,
         steps: result.steps,
@@ -731,6 +802,58 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         this.post({ type: "assistantEnd", failed: true });
         this.post({ type: "error", message: `Agent: ${(err as Error).message}` });
       }
+    } finally {
+      this.abort = undefined;
+      this.runId = undefined;
+      void this.store.save(this.conv);
+    }
+  }
+
+  // ---------------------------------------------------------------- /compact
+
+  /**
+   * /compact, as in the TUI: the server compresses the context of the session this conversation
+   * talks to (the active pipeline's, else Chat or Agent mode's) and consolidates long-term memory.
+   */
+  private async compact(engine: "chat" | "agent"): Promise<void> {
+    if (this.abort) {
+      this.post({ type: "error", message: "Jarvis is still answering — stop it first." });
+      return;
+    }
+    const pipeline = this.conv.pipeline ?? (engine === "agent" ? undefined : CHAT_PIPELINE);
+    const sessionId = this.conv.pipeline ? this.conv.pipelineSession : engine === "agent" ? this.conv.agentSession : this.conv.chatSession;
+    const client = this.getClient();
+    let problem: string | undefined;
+    if (this.apiLevel < COMPACT_API_LEVEL) problem = `Compacting needs ai v3.31 or newer on the server (API level ${this.apiLevel}).`;
+    else if (!sessionId) problem = "Nothing to compact yet: this conversation has no session on the server in this mode.";
+    else if (!client.paired && !this.serverIsLoopback()) problem = "Compacting needs this VS Code paired with the Jarvis server.";
+    this.post({ type: "userMessage", text: "/compact" });
+    if (problem) {
+      this.post({ type: "error", message: problem });
+      return;
+    }
+    const abort = new AbortController();
+    this.abort = abort;
+    const msgId = ++this.msgCounter;
+    const model = await this.effectiveModel();
+    const label = `${model ?? "default"} · compact`;
+    this.post({ type: "assistantStart", id: msgId, model: label, agent: true, loading: this.coldStart });
+    try {
+      const result = await runAgentTurn(
+        client,
+        { prompt: "", action: "compact", pipeline, model, cwd: this.agentCwd(), session_id: sessionId },
+        (m) => this.post(m),
+        msgId,
+        abort.signal,
+        (id) => (this.runId = id),
+      );
+      this.setContext(undefined); // smaller now; measured again at the next reply
+      this.conv.transcript.push({ role: "user", text: "/compact" });
+      this.conv.transcript.push({ role: "assistant", text: result.text, model: label, id: msgId, stats: result.stats, steps: result.steps, agent: true });
+      this.post({ type: "assistantEnd", stats: result.stats, stopped: result.reason === "cancelled" });
+    } catch (err) {
+      this.post({ type: "assistantEnd", failed: !abort.signal.aborted, stopped: abort.signal.aborted });
+      if (!abort.signal.aborted) this.post({ type: "error", message: `Compact: ${(err as Error).message}` });
     } finally {
       this.abort = undefined;
       this.runId = undefined;
@@ -814,6 +937,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     <div id="slashMenu" class="slash-menu" hidden></div>
     <div class="composer-box">
       <div id="pairBanner" class="pair-banner" hidden>Agent mode needs this VS Code paired with the Jarvis server.<button id="pairBtn">Pair device</button></div>
+      <div id="ctxBar" class="ctx-bar" hidden><span class="ctx-gauge"><span id="ctxFill" class="ctx-fill"></span></span><span id="ctxText"></span></div>
       <div id="contextLine" class="context-line" title="Sent with your message">${ICON.file}<span id="contextChip"></span></div>
       <div id="attachments" class="attachments" hidden></div>
       <textarea id="input" rows="1" placeholder="Ask Jarvis…  ( / for commands )"></textarea>
@@ -837,9 +961,9 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         <label id="personaPill" class="pill" title="Persona: a system prompt from the Jarvis server">${ICON.persona}
           <select id="persona"></select>
         </label>
-        <label id="pipelinePill" class="pill" title="Agent pipeline" hidden>${ICON.pipeline}
-          <select id="pipeline"></select>
-        </label>
+        <span id="pipelinePill" class="pill pipeline-pill" hidden>${ICON.pipeline}<span id="pipelineName"></span>
+          <button id="leavePipeline" class="pill-x" title="Leave this pipeline">×</button>
+        </span>
         <span class="spacer"></span>
         <button id="send" class="send" title="Send (Enter)">${ICON.send}</button>
         <button id="stop" class="send stop" title="Stop" hidden>${ICON.stop}</button>

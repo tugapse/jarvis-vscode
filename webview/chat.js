@@ -19,18 +19,21 @@ const contextChip = $("contextChip");
 const slashMenu = $("slashMenu");
 const attachments = $("attachments");
 const modeSel = $("mode");
-const pipelineSel = $("pipeline");
 const pairBanner = $("pairBanner");
 
-const SLASH = [
+const BASE_SLASH = [
   { cmd: "/explain", desc: "Explain the code in context" },
   { cmd: "/fix", desc: "Find and fix bugs (patch)" },
   { cmd: "/doc", desc: "Add docs / docstrings (patch)" },
   { cmd: "/tests", desc: "Write unit tests" },
   { cmd: "/review", desc: "Review the code for problems" },
   { cmd: "/commit", desc: "Generate a commit message (Jarvis task)", now: true },
+  { cmd: "/compact", desc: "Compress this conversation's context and consolidate memory", now: true },
   { cmd: "/new", desc: "Start a new chat", now: true },
 ];
+/** The built-in commands plus the server's pipeline shortcuts (/plan, /knowledge). */
+let SLASH = BASE_SLASH;
+/** @type {string | null} */ let activePipeline = null;
 
 const saved = vscode.getState() || {};
 contextMode.value = saved.contextMode || "active";
@@ -390,12 +393,15 @@ function autoGrow() {
 
 function updateMode() {
   const agent = modeSel.value === "agent";
-  $("personaPill").hidden = agent;
-  $("pipelinePill").hidden = !agent || !paired;
-  pairBanner.hidden = !agent || paired;
-  input.placeholder = agent
-    ? "Ask the Jarvis agents… they work in your workspace"
-    : "Ask Jarvis…  ( / for commands )";
+  $("personaPill").hidden = agent || !!activePipeline;
+  $("pipelinePill").hidden = !activePipeline;
+  $("pipelineName").textContent = activePipeline || "";
+  pairBanner.hidden = !(agent || activePipeline) || paired;
+  input.placeholder = activePipeline
+    ? `Talk to the ${activePipeline} pipeline…  ( × to leave it )`
+    : agent
+      ? "Ask the Jarvis agents… they work in your workspace"
+      : "Ask Jarvis…  ( / for commands )";
   document.body.classList.toggle("agent-mode", agent);
 }
 
@@ -407,6 +413,29 @@ function send(text = input.value.trim(), mode = contextMode.value) {
   vscode.postMessage({ type: "send", text, contextMode: mode, images, mode: modeSel.value });
   images = [];
   renderAttachments();
+}
+
+/** The bar above the input: context use of the last reply (agent run pressure, or local chat prompt / window). */
+function showContext(/** @type {any} */ c) {
+  const bar = $("ctxBar");
+  if (!c || typeof c.percent !== "number") {
+    bar.hidden = true;
+    return;
+  }
+  const pct = Math.max(0, c.percent);
+  const parts = [`ctx ${pct}%`];
+  if (c.step) parts.push(`step ${c.step}`);
+  if (c.tokens != null && c.window) parts.push(`${c.tokens.toLocaleString()} / ${c.window.toLocaleString()} tok`);
+  parts.push(c.source === "agent" ? "agent" : "chat");
+  $("ctxText").textContent = parts.join(" · ");
+  $("ctxFill").style.width = `${Math.min(100, pct)}%`;
+  bar.classList.toggle("warn", pct >= 70 && pct < 90);
+  bar.classList.toggle("full", pct >= 90);
+  const what = c.source === "agent"
+    ? "Context use of the agent run, measured before its last model call. Older tool results are summarized when it fills up."
+    : "Prompt tokens of the last reply over the model's context window.";
+  bar.title = what + (pct >= 70 ? "\nRun /compact to compress this conversation's context." : "");
+  bar.hidden = false;
 }
 
 function renderAttachments() {
@@ -522,7 +551,7 @@ modeSel.addEventListener("change", () => {
   vscode.setState({ ...(vscode.getState() || {}), mode: modeSel.value });
   updateMode();
 });
-pipelineSel.addEventListener("change", () => vscode.postMessage({ type: "setPipeline", pipeline: pipelineSel.value }));
+$("leavePipeline").addEventListener("click", () => vscode.postMessage({ type: "leavePipeline" }));
 $("pairBtn").addEventListener("click", () => vscode.postMessage({ type: "pair" }));
 
 modelSel.addEventListener("change", () => {
@@ -676,8 +705,19 @@ function handle(/** @type {any} */ msg) {
       break;
     case "auth":
       paired = !!msg.paired;
-      fillGrouped(pipelineSel, [{ value: "", label: "default pipeline" }], (msg.pipelines || []).filter((/** @type {any} */ p) => p.value !== "default"));
-      pipelineSel.value = msg.pipeline || "";
+      SLASH = [
+        ...BASE_SLASH.slice(0, -3),
+        ...(msg.commands || []).map((/** @type {any} */ c) => ({ cmd: c.cmd, desc: `Switch to the ${c.name} pipeline · ${c.desc}` })),
+        ...BASE_SLASH.slice(-3),
+      ];
+      updateMode();
+      break;
+    case "context":
+      showContext(msg.context);
+      break;
+    case "pipeline":
+      activePipeline = msg.name || null;
+      $("pipelinePill").title = activePipeline ? `Pipeline: ${msg.title || activePipeline} — your messages go to it` : "";
       updateMode();
       break;
     case "needPair":
