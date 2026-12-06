@@ -13,12 +13,14 @@ export interface AgentTurnResult {
   stats: { ms: number; tokens: number };
 }
 
-const STEP_TYPES = new Set(["tool_call", "tool_result", "info", "error", "header"]);
+// tool_call only drives the phase line: its tool_result becomes the step (one line per tool).
+const STEP_TYPES = new Set(["tool_result", "info", "error", "header"]);
+const FAILED = new Set(["ERROR", "FAILED", "DENIED", "UNAUTHORIZED", "NEEDS_APPROVAL"]);
 const PHASE: Record<string, (e: AgentEvent) => string> = {
   llm_request: (e) => `${who(e)}thinking…`,
   thought: (e) => `${who(e)}thinking…`,
   token: (e) => `${who(e)}writing…`,
-  tool_call: (e) => `${who(e)}running ${firstLine(e.text) || "a tool"}…`,
+  tool_call: (e) => `${who(e)}running ${toolText(e) || firstLine(e.text) || "a tool"}…`,
   tool_result: (e) => `${who(e)}reading the tool result…`,
   status: (e) => `${who(e)}${firstLine(e.text) || "working"}`,
   permission: (e) => `Waiting for your approval: ${e.tool}`,
@@ -26,6 +28,23 @@ const PHASE: Record<string, (e: AgentEvent) => string> = {
 
 function who(e: AgentEvent): string {
   return e.agent ? `${e.agent}: ` : "";
+}
+
+/** "read_file hello.py": the tool and its first parameter, as short as possible. */
+function toolText(e: AgentEvent): string {
+  const tool = String(e.data?.tool ?? e.tool ?? "");
+  if (!tool) return "";
+  const params = (e.data?.params ?? e.params) as Record<string, unknown> | undefined;
+  const first = params && typeof params === "object" ? Object.values(params)[0] : undefined;
+  let arg = Array.isArray(first) ? first.join(", ") : typeof first === "string" ? first : first === undefined ? "" : JSON.stringify(first);
+  arg = arg.replace(/^@ROOT\/?/, "").split("\n")[0];
+  if (arg.length > 60) arg = arg.slice(0, 57) + "…";
+  return arg ? `${tool} ${arg}` : tool;
+}
+
+function resultStatus(e: AgentEvent): string {
+  const result = e.data?.result as { status?: unknown } | undefined;
+  return String(result?.status ?? "").toUpperCase();
 }
 
 function firstLine(text?: string): string {
@@ -37,8 +56,9 @@ function firstLine(text?: string): string {
  * `msgId`: the agent's messages become the reply text, tool calls and results become steps,
  * permission requests become cards with Yes / No / Always.
  *
- * Raw model tokens are not shown as the reply (agents stream their XML tool calls too); they only
- * drive the live phase line. The reply is built from `message` / `question` events.
+ * Raw model tokens are not shown as the reply (agents stream their tool calls too); they only
+ * drive the live phase line. The reply is built from `message` / `question` events; servers with
+ * API level 5 also stream the answer as it is written (`answer_token`), shown until its message.
  */
 export async function runAgentTurn(
   client: JarvisClient,
@@ -50,18 +70,19 @@ export async function runAgentTurn(
 ): Promise<AgentTurnResult> {
   const started = Date.now();
   const steps: AgentStep[] = [];
-  let text = "";
+  let text = ""; // the agents' messages so far
+  let live = ""; // the answer being written (answer_token events), until its message arrives
   let tokens = 0;
   let sessionId: string | undefined;
   let reason: string | undefined;
   let lastPhase = "";
 
+  const show = () => post({ type: "setText", text: live.trim() ? (text ? `${text}\n\n${live}` : live) : text });
   const addText = (t: string) => {
     const clean = t.trim();
-    if (!clean || text.includes(clean)) return;
-    const piece = (text ? "\n\n" : "") + clean;
-    text += piece;
-    post({ type: "token", text: piece });
+    live = "";
+    if (clean && !text.includes(clean)) text += (text ? "\n\n" : "") + clean;
+    show();
   };
   const phase = (p: string) => {
     if (p && p !== lastPhase) {
@@ -77,15 +98,34 @@ export async function runAgentTurn(
       continue;
     }
     if (e.type === "token") tokens++;
+    if (e.type === "answer_token") {
+      live += e.text ?? "";
+      show();
+      continue;
+    }
+    if (e.type === "llm_request" && live) {
+      live = ""; // a new model call: an answer that was not delivered is dropped
+      show();
+    }
     const ph = PHASE[e.type];
     if (ph) phase(ph(e));
 
-    if (e.type === "message" || e.type === "question") {
+    if (e.type === "message" && e.data?.narration) {
+      // Said alongside a tool call ("Reading the config…"): progress, not part of the answer.
+      live = "";
+      show();
+      const label = firstLine(e.text);
+      if (label) {
+        const step = { ok: true, label: `${who(e)}${label}` };
+        steps.push(step);
+        post({ type: "step", id: msgId, step });
+      }
+    } else if (e.type === "message" || e.type === "question") {
       addText(e.text ?? "");
     } else if (STEP_TYPES.has(e.type)) {
       const label = stepLabel(e);
       if (label) {
-        const step = { ok: e.type !== "error", label };
+        const step = { ok: e.type !== "error" && !FAILED.has(resultStatus(e)), label };
         steps.push(step);
         post({ type: "step", id: msgId, step });
       }
@@ -113,10 +153,11 @@ export async function runAgentTurn(
 function stepLabel(e: AgentEvent): string {
   const t = firstLine(e.text);
   switch (e.type) {
-    case "tool_call":
-      return `${who(e)}→ ${t || "tool"}`;
-    case "tool_result":
-      return `${who(e)}← ${t || "result"}`;
+    case "tool_result": {
+      const status = resultStatus(e);
+      const note = status && status !== "SUCCESS" ? ` (${status.toLowerCase().replace(/_/g, " ")})` : "";
+      return `${who(e)}⚙ ${toolText(e) || t || "tool"}${note}`;
+    }
     case "error":
       return `${who(e)}✗ ${t || "error"}`;
     case "header":

@@ -1,5 +1,6 @@
+import * as os from "os";
 import * as vscode from "vscode";
-import { ChatMessage, JarvisClient, SessionInfo, SessionRef } from "../api/client";
+import { ChatMessage, JarvisApiError, JarvisClient, SessionInfo, SessionRef } from "../api/client";
 import { generateCommitMessage } from "../commit";
 import { ContextMode, EditorContext, contextFor, contextLabels } from "../context";
 import { EditProposals, EditTarget } from "../edits";
@@ -26,6 +27,9 @@ type FromWebview =
   | { type: "insert"; msgId: number; block: number; code: string };
 
 const MAX_TOOL_ROUNDS = 8;
+/** Server API level that has the chat pipeline, `system_prompt` and `answer_token` events. */
+const AGENT_CHAT_API_LEVEL = 5;
+const CHAT_PIPELINE = "chat";
 
 const svg = (path: string) =>
   `<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
@@ -60,6 +64,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private runId?: string;
   /** The next request makes the Brain load a model (none loaded, or a different one picked). */
   private coldStart = false;
+  /** API level of the server the extension talks to (a relay runs agents itself). */
+  private apiLevel = 0;
+  /** Why the chat agent can't be used with this server/workspace, once a run told us (until reload). */
+  private agentChatBlocked?: string;
   private visionModels = new Set<string>();
   private personaCache = new Map<string, string>();
 
@@ -360,10 +368,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     return picked || this.loadedModel || undefined;
   }
 
-  /** The system prompt for the chosen persona, always with the tool and edit rules. */
-  private async systemPrompt(): Promise<string> {
+  /** The text of the chosen persona (a server system prompt), or "" for the built-in one. */
+  private async personaText(): Promise<string> {
     const persona = this.config("persona", "");
-    if (!persona) return DEFAULT_SYSTEM_PROMPT;
+    if (!persona) return "";
     let text = this.personaCache.get(persona);
     if (text === undefined) {
       try {
@@ -373,7 +381,13 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       }
       this.personaCache.set(persona, text);
     }
-    return text.trim() ? `${text.trim()}\n\n## Working inside VS Code\n${BASE_PROMPT}\n\n${RULES}` : DEFAULT_SYSTEM_PROMPT;
+    return text.trim();
+  }
+
+  /** The system prompt for the chosen persona, always with the tool and edit rules. */
+  private async systemPrompt(): Promise<string> {
+    const text = await this.personaText();
+    return text ? `${text}\n\n## Working inside VS Code\n${BASE_PROMPT}\n\n${RULES}` : DEFAULT_SYSTEM_PROMPT;
   }
 
   // ---------------------------------------------------------------- sending
@@ -412,7 +426,111 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (!this.conv.transcript.length) this.conv.title = titleFrom(shown);
     this.conv.transcript.push({ role: "user", text: shown, contextLabel: context?.label });
     this.post({ type: "userMessage", text: shown, contextLabel: context?.label, images });
-    await this.runConversation();
+    const blocked = this.agentChatUnavailable(images.length > 0);
+    if (blocked === null) await this.runAgentChat(context ? `${prompt}\n\n${context.text}` : prompt);
+    else await this.runConversation();
+  }
+
+  // ---------------------------------------------------------------- chat through the chat agent
+
+  /**
+   * null when Chat mode can go through the server's chat agent, else why not. `jarvis.chatEngine`
+   * "local" never uses it; "agents" always tries (and reports errors instead of falling back).
+   */
+  private agentChatUnavailable(hasImages: boolean): string | null {
+    const engine = this.config<string>("chatEngine", "auto");
+    if (engine === "local") return "local engine selected";
+    if (engine === "agents") return null;
+    // Agents read files where the server runs: a server on another machine would read its own
+    // copy of the path (or none). Use a relay on this machine (ai server --relay …) instead.
+    if (!this.serverIsLocal()) return "the server runs on another machine";
+    if (!this.getClient().paired && !this.serverIsLoopback()) return "this device is not paired";
+    if (this.apiLevel < AGENT_CHAT_API_LEVEL) return `the server is too old (API level ${this.apiLevel})`;
+    if (hasImages) return "images are only sent in local chat";
+    if (!this.agentCwd()) return "no open folder";
+    return this.agentChatBlocked ?? null;
+  }
+
+  private serverHost(): string {
+    try {
+      return new URL(this.config("serverUrl", "http://localhost:9999")).hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    } catch {
+      return "";
+    }
+  }
+
+  private serverIsLoopback(): boolean {
+    const host = this.serverHost();
+    return host === "localhost" || host === "::1" || host.startsWith("127.");
+  }
+
+  /** The server runs on this machine (loopback, or this machine's own host name). */
+  private serverIsLocal(): boolean {
+    const me = os.hostname().toLowerCase().split(".")[0];
+    return this.serverIsLoopback() || this.serverHost().split(".")[0] === me;
+  }
+
+  /**
+   * Chat mode through the server's chat agent (pipeline "chat"): it reads the workspace, the
+   * knowledge and the web with the server's tools and answers with patches the user can apply.
+   * When the server can't take the run (busy, folder unknown to it, no chat pipeline) the same
+   * prompt goes to the local chat instead, unless `jarvis.chatEngine` is "agents".
+   */
+  private async runAgentChat(prompt: string): Promise<void> {
+    const client = this.getClient();
+    const strict = this.config<string>("chatEngine", "auto") === "agents";
+    const abort = new AbortController();
+    this.abort = abort;
+    const msgId = ++this.msgCounter;
+    this.turnTargets.set(msgId, this.lastTargets);
+    const model = await this.effectiveModel();
+    const label = `${model ?? this.loadedModel ?? "default"} · chat`;
+    this.post({ type: "assistantStart", id: msgId, model: label, agent: true, loading: this.coldStart });
+    let fallback: string | undefined;
+    try {
+      const persona = await this.personaText();
+      const result = await runAgentTurn(
+        client,
+        {
+          prompt,
+          pipeline: CHAT_PIPELINE,
+          model,
+          cwd: this.agentCwd(),
+          session_id: this.conv.chatSession,
+          system_prompt: persona || undefined,
+        },
+        (m) => this.post(m),
+        msgId,
+        abort.signal,
+        (id) => (this.runId = id),
+      );
+      if (result.sessionId) this.conv.chatSession = result.sessionId;
+      this.conv.history.push({ role: "assistant", content: result.text });
+      this.conv.transcript.push({ role: "assistant", text: result.text, model: label, id: msgId, stats: result.stats, steps: result.steps, agent: true });
+      const stopped = result.reason === "cancelled";
+      this.post({ type: "assistantEnd", stats: result.stats, stopped, note: stopped || result.reason === "awaiting_user" ? undefined : reasonNote(result.reason) });
+    } catch (err) {
+      const status = err instanceof JarvisApiError ? err.status : undefined;
+      if (abort.signal.aborted) {
+        this.post({ type: "assistantEnd", stopped: true });
+      } else if (!strict && status !== undefined && [400, 401, 403, 404, 409].includes(status)) {
+        // 400: the server can't open this folder; 401/403: not paired; 404: no chat pipeline;
+        // 409: an agent run is in progress. Only 409 may change soon: stop trying the others.
+        if (status !== 409) this.agentChatBlocked = (err as Error).message;
+        fallback = (err as Error).message.replace(/^Brain Server error: /, "");
+        this.post({ type: "assistantEnd", failed: true });
+      } else {
+        this.post({ type: "assistantEnd", failed: true });
+        this.post({ type: "error", message: `Chat agent: ${(err as Error).message}` });
+      }
+    } finally {
+      this.abort = undefined;
+      this.runId = undefined;
+      void this.store.save(this.conv);
+    }
+    if (fallback) {
+      await this.runConversation(`Answered without the chat agent (${fallback.slice(0, 120)})`);
+    }
   }
 
   private async regenerate(): Promise<void> {
@@ -436,7 +554,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
    * One reply per prompt: streams the model's answer and, while it calls tools, runs them, shows
    * them as steps of the same reply, sends the results and streams the next round into it.
    */
-  private async runConversation(): Promise<void> {
+  private async runConversation(note?: string): Promise<void> {
     const abort = new AbortController();
     this.abort = abort;
     const msgId = ++this.msgCounter;
@@ -445,7 +563,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     const modelLabel = model ?? this.loadedModel ?? "";
     this.post({ type: "assistantStart", id: msgId, model: modelLabel || "default", loading: this.coldStart });
     const turn: AssistantItem = { role: "assistant", text: "", model: modelLabel, id: msgId, steps: [] };
-    const outcome: { stopped?: boolean; failed?: boolean; note?: string } = {};
+    const outcome: { stopped?: boolean; failed?: boolean; note?: string } = { note };
     const started = Date.now();
     let tokens = 0;
     try {
@@ -515,6 +633,12 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   async refreshAuth(): Promise<void> {
     const client = this.getClient();
     const pipeline = this.config("agentPipeline", "");
+    this.agentChatBlocked = undefined;
+    try {
+      this.apiLevel = (await client.health()).api_level ?? 0;
+    } catch {
+      this.apiLevel = 0;
+    }
     if (!client.paired) {
       this.post({ type: "auth", paired: false, pipelines: [], pipeline });
       return;

@@ -66,6 +66,8 @@ export interface Conversation {
   transcript: TranscriptItem[];
   /** Session id of the agent runs of this conversation (agent mode continues it). */
   agentSession?: string;
+  /** Session id of the chat agent runs (pipeline "chat") of this conversation. */
+  chatSession?: string;
 }
 
 const KEY = "jarvis.conversations";

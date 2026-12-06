@@ -646,6 +646,14 @@ function handle(/** @type {any} */ msg) {
         requestAnimationFrame(() => renderCurrent());
       }
       break;
+    case "setText":
+      // The whole reply so far (agent runs: the live answer can be replaced by its final message).
+      currentText = msg.text;
+      if (!renderPending) {
+        renderPending = true;
+        requestAnimationFrame(() => renderCurrent());
+      }
+      break;
     case "assistantEnd":
       renderCurrent(true);
       if (current) {
