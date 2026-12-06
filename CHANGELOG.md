@@ -1,0 +1,59 @@
+# Changelog
+
+## [v0.8.1] - 2026-12-06
+
+### Bug Fixes
+- fix: With ai v3.30+ (API level 6, several agent runs at once) a 409 from the chat agent is shown as an error instead of falling back to the local chat, which the server would refuse too while runs go
+
+### Documentation
+- docs: Add the user guide (`docs/guide.md`) and shorten the README
+
+## [v0.8.0] - 2026-12-06
+
+### Features
+- feat: Chat mode goes through the server's `chat` agent when the server runs on this machine (persona as `system_prompt`, answer streamed live, follow-ups in the same agent session); the local tool loop stays as the fallback (`jarvis.chatEngine`: auto, agents, local). Needs ai v3.29+
+
+## [v0.7.0] - 2026-12-06
+
+### Features
+- feat: One reply UI for chat and agent mode: one message per question with a live phase line, a collapsible Steps list and the answer; older conversations are converted when opened
+
+## [v0.6.1] - 2026-11-18
+
+### Bug Fixes
+- fix: Handle a Brain with no model loaded
+
+## [v0.6.0] - 2026-11-18
+
+### Features
+- feat: Pairing (token in secret storage) and agent mode: pipelines in the open folder, live steps, Allow / Always / Deny approvals, Stop cancels on the server
+
+## [v0.5.1] - 2026-11-18
+
+### Bug Fixes
+- fix: Request the loaded model instead of none, so the server no longer reloads the same weights
+
+## [v0.5.0] - 2026-11-18
+
+### Features
+- feat: Save chats as Jarvis server sessions (folder `vscode`); *Jarvis: Sessions* lists server and local copies
+
+## [v0.4.1] - 2026-11-18
+
+### Features
+- feat(ui): Model and persona move to compact selectors below the input
+
+## [v0.4.0] - 2026-11-18
+
+### Features
+- feat: New chat UI (highlighting, headers, regenerate, tokens/s, tables, `<think>`), start screen, context chip, slash commands, personas, commit message from Source Control, history per workspace, context usage in the status bar
+
+## [v0.3.0] - 2026-11-18
+
+### Features
+- feat: Apply chat code to files (diff with accept/reject), SEARCH/REPLACE patches and read-only workspace tools
+
+## [v0.1.1] - 2026-11-17
+
+### Features
+- feat: First version: chat panel with streaming, model selector, editor context, *Explain Selection* / *Ask Jarvis…*

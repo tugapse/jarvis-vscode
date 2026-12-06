@@ -3,7 +3,7 @@
 How to set the extension up, what each part does and what happens behind it. The
 [README](../README.md) has the short version.
 
-> Written for v0.8.1, with ai v3.30.
+> Written for v0.8.1, with ai v3.30. Changes per version: [CHANGELOG](../CHANGELOG.md).
 
 ## 1. How it fits together
 
