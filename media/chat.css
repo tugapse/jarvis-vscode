@@ -383,6 +383,37 @@ button.stop {
   background: var(--vscode-button-secondaryBackground);
 }
 
+/* Context use of the last reply (like the web UI's CTX gauge); orange from 70%, red from 90%. */
+.ctx-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78em;
+  color: var(--vscode-descriptionForeground);
+  padding: 1px 2px 2px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.ctx-bar[hidden] { display: none; }
+.ctx-gauge {
+  flex: 0 0 60px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--vscode-progressBar-background, #0e70c0);
+  background: color-mix(in srgb, var(--vscode-descriptionForeground) 25%, transparent);
+}
+.ctx-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--vscode-progressBar-background, #0e70c0);
+  transition: width 0.3s ease;
+}
+.ctx-bar.warn .ctx-fill { background: var(--vscode-editorWarning-foreground, #cca700); }
+.ctx-bar.full .ctx-fill { background: var(--vscode-editorError-foreground, #f14c4c); }
+.ctx-bar.warn, .ctx-bar.full { color: var(--vscode-foreground); }
+#ctxText { overflow: hidden; text-overflow: ellipsis; }
 .context-line {
   display: flex;
   align-items: center;

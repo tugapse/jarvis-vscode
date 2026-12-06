@@ -415,6 +415,29 @@ function send(text = input.value.trim(), mode = contextMode.value) {
   renderAttachments();
 }
 
+/** The bar above the input: context use of the last reply (agent run pressure, or local chat prompt / window). */
+function showContext(/** @type {any} */ c) {
+  const bar = $("ctxBar");
+  if (!c || typeof c.percent !== "number") {
+    bar.hidden = true;
+    return;
+  }
+  const pct = Math.max(0, c.percent);
+  const parts = [`ctx ${pct}%`];
+  if (c.step) parts.push(`step ${c.step}`);
+  if (c.tokens != null && c.window) parts.push(`${c.tokens.toLocaleString()} / ${c.window.toLocaleString()} tok`);
+  parts.push(c.source === "agent" ? "agent" : "chat");
+  $("ctxText").textContent = parts.join(" · ");
+  $("ctxFill").style.width = `${Math.min(100, pct)}%`;
+  bar.classList.toggle("warn", pct >= 70 && pct < 90);
+  bar.classList.toggle("full", pct >= 90);
+  const what = c.source === "agent"
+    ? "Context use of the agent run, measured before its last model call. Older tool results are summarized when it fills up."
+    : "Prompt tokens of the last reply over the model's context window.";
+  bar.title = what + (pct >= 70 ? "\nRun /compact to compress this conversation's context." : "");
+  bar.hidden = false;
+}
+
 function renderAttachments() {
   attachments.innerHTML = images
     .map((src, i) => `<span class="thumb"><img src="${src}" alt=""><button data-i="${i}" title="Remove">×</button></span>`)
@@ -688,6 +711,9 @@ function handle(/** @type {any} */ msg) {
         ...BASE_SLASH.slice(-3),
       ];
       updateMode();
+      break;
+    case "context":
+      showContext(msg.context);
       break;
     case "pipeline":
       activePipeline = msg.name || null;

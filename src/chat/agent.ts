@@ -1,5 +1,5 @@
 import { AgentEvent, AgentRunRequest, JarvisClient } from "../api/client";
-import { Step } from "../history";
+import { ContextInfo, Step } from "../history";
 
 type Post = (msg: unknown) => void;
 
@@ -11,6 +11,8 @@ export interface AgentTurnResult {
   sessionId?: string;
   reason?: string;
   stats: { ms: number; tokens: number };
+  /** The run's context use at its last model call (status events), if the server sent it. */
+  context?: ContextInfo;
 }
 
 // tool_call only drives the phase line: its tool_result becomes the step (one line per tool).
@@ -80,6 +82,7 @@ export async function runAgentTurn(
   let lastPhase = "";
   let task = ""; // the latest narration of the run, shown on the phase line
   let answering = false; // answer_token since the last model call: the reply itself is being written
+  let context: ContextInfo | undefined;
 
   const show = () => post({ type: "setText", text: live.trim() ? (text ? `${text}\n\n${live}` : live) : text });
   const addText = (t: string) => {
@@ -102,6 +105,15 @@ export async function runAgentTurn(
       continue;
     }
     if (e.type === "token") tokens++;
+    if (e.type === "status" && typeof e.data?.context_pressure === "number" && Number.isFinite(e.data.context_pressure)) {
+      const it = e.data.iteration, max = e.data.max_iterations;
+      context = {
+        percent: Math.round(Math.max(0, e.data.context_pressure as number) * 100),
+        step: typeof it === "number" && typeof max === "number" ? `${it}/${max}` : undefined,
+        source: "agent",
+      };
+      post({ type: "context", context });
+    }
     if (e.type === "answer_token") {
       if (!answering) {
         answering = true;
@@ -160,7 +172,7 @@ export async function runAgentTurn(
       break;
     }
   }
-  return { text, steps, sessionId, reason, stats: { ms: Date.now() - started, tokens } };
+  return { text, steps, sessionId, reason, stats: { ms: Date.now() - started, tokens }, context };
 }
 
 function stepLabel(e: AgentEvent): string {

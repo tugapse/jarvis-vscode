@@ -67,6 +67,12 @@ Open it from the Activity Bar (Jarvis icon), the status bar, or *Jarvis: Open Ch
 - model, time and ≈tokens/s at the end, with **Copy** (tool blocks left out) and, for the last chat
   reply, **↻ Regenerate**. **Stop** cancels at any time.
 
+**The context bar** above the input shows how full the context is, like the web UI's CTX gauge:
+`ctx 23% · step 3/24 · agent` while and after an agent reply (the run's context use before its last
+model call, and its step), or `ctx 12% · 2,880 / 24,000 tok · chat` after a local chat reply (the
+prompt over the model's window). It turns orange from 70% and red from 90%; then `/compact` makes
+room. It is kept per conversation.
+
 **Below the input** three small selectors: *context* (📄), *model* (with the server status dot and
 *⟳ Reload list*), and *persona* (👤, Chat mode). The model list shows only the server's **agent
 models** (`models/agents/`), since replies come from agent runs. A chip above the input

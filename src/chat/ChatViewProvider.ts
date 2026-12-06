@@ -4,7 +4,7 @@ import { ChatMessage, JarvisApiError, JarvisClient, SessionInfo, SessionRef } fr
 import { generateCommitMessage } from "../commit";
 import { ContextMode, EditorContext, contextFor, contextLabels } from "../context";
 import { EditProposals, EditTarget } from "../edits";
-import { AssistantItem, Conversation, ConversationStore, SESSION_FOLDER, Step, TASKS_SESSION, conversationFromSession, newConversationId, titleFrom } from "../history";
+import { AssistantItem, ContextInfo, Conversation, ConversationStore, SESSION_FOLDER, Step, TASKS_SESSION, conversationFromSession, newConversationId, titleFrom } from "../history";
 import { parseToolCalls, runTools, toolResultsMessage } from "../tools";
 import { runAgentTurn } from "./agent";
 import { CodeApplier } from "./apply";
@@ -125,6 +125,26 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.lastPromptIndex = -1;
     this.post({ type: "cleared" });
     this.post({ type: "pipeline", name: null });
+    this.post({ type: "context", context: null });
+  }
+
+  /** Keeps the conversation's context use for the bar above the input (undefined: not known). */
+  private setContext(context: ContextInfo | undefined): void {
+    this.conv.context = context;
+    this.post({ type: "context", context: context ?? null });
+  }
+
+  /** After a local chat reply: the loaded model's prompt tokens over its window (GET /api/v1/stats). */
+  private async localChatContext(): Promise<void> {
+    const conv = this.conv;
+    try {
+      const s = await this.getClient().stats();
+      if (!s.active || !s.window || conv !== this.conv) return;
+      this.setContext({ percent: Math.round(s.usage_percent), tokens: s.prompt_tokens, window: s.window, source: "chat" });
+      void this.store.save(conv);
+    } catch {
+      // the bar keeps what it had
+    }
   }
 
   /** Switches the conversation to a pipeline (its slash command) or back (undefined), with a new session. */
@@ -246,6 +266,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.whenReady(() => {
       this.post({ type: "restore", items: this.conv.transcript });
       this.post({ type: "pipeline", name: this.conv.pipeline ?? null });
+      this.post({ type: "context", context: this.conv.context ?? null });
     });
   }
 
@@ -277,6 +298,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         this.pushContext();
         if (this.conv.transcript.length) this.post({ type: "restore", items: this.conv.transcript });
         this.post({ type: "pipeline", name: this.conv.pipeline ?? null });
+        this.post({ type: "context", context: this.conv.context ?? null });
         void this.loadModels();
         void this.loadPersonas();
         void this.refreshAuth();
@@ -555,6 +577,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         (id) => (this.runId = id),
       );
       if (result.sessionId) this.conv.chatSession = result.sessionId;
+      this.setContext(result.context);
       this.conv.history.push({ role: "assistant", content: result.text });
       this.conv.transcript.push({ role: "assistant", text: result.text, model: label, id: msgId, stats: result.stats, steps: result.steps, agent: true });
       const stopped = result.reason === "cancelled";
@@ -674,6 +697,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       this.post({ type: "assistantEnd", stats: turn.stats, ...outcome });
       this.abort = undefined;
       void this.store.save(this.conv);
+      void this.localChatContext();
     }
   }
 
@@ -759,6 +783,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         if (pipeline) this.conv.pipelineSession = result.sessionId;
         else this.conv.agentSession = result.sessionId;
       }
+      this.setContext(result.context);
       this.conv.transcript.push({
         role: "assistant",
         text: result.text,
@@ -822,6 +847,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         abort.signal,
         (id) => (this.runId = id),
       );
+      this.setContext(undefined); // smaller now; measured again at the next reply
       this.conv.transcript.push({ role: "user", text: "/compact" });
       this.conv.transcript.push({ role: "assistant", text: result.text, model: label, id: msgId, stats: result.stats, steps: result.steps, agent: true });
       this.post({ type: "assistantEnd", stats: result.stats, stopped: result.reason === "cancelled" });
@@ -911,6 +937,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     <div id="slashMenu" class="slash-menu" hidden></div>
     <div class="composer-box">
       <div id="pairBanner" class="pair-banner" hidden>Agent mode needs this VS Code paired with the Jarvis server.<button id="pairBtn">Pair device</button></div>
+      <div id="ctxBar" class="ctx-bar" hidden><span class="ctx-gauge"><span id="ctxFill" class="ctx-fill"></span></span><span id="ctxText"></span></div>
       <div id="contextLine" class="context-line" title="Sent with your message">${ICON.file}<span id="contextChip"></span></div>
       <div id="attachments" class="attachments" hidden></div>
       <textarea id="input" rows="1" placeholder="Ask Jarvis…  ( / for commands )"></textarea>

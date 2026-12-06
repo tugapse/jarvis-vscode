@@ -19,6 +19,7 @@ agents work on your workspace. The extension is just another client of `ai serve
   patches.
 - **Context** picker (selection, active file, visible editors), **slash commands** (`/explain`,
   `/fix`, `/doc`, `/tests`, `/review`, `/commit`, `/compact`, `/new`), personas, images for vision models.
+- **Context bar** above the input (ctx %, agent step, tokens / window), as in the web UI.
 - **Pipeline shortcuts** as in the TUI: `/plan` and `/knowledge` switch the conversation to that
   pipeline until you leave it (× on its pill).
 - **Sessions** saved locally and on the server; **commit messages** from the Source Control title

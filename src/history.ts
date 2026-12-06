@@ -72,6 +72,20 @@ export interface Conversation {
   pipeline?: string;
   /** Session id of the runs of `pipeline`. */
   pipelineSession?: string;
+  /** Context use of the last reply, for the context bar. */
+  context?: ContextInfo;
+}
+
+/** Context use shown in the bar above the input (like the web UI's CTX gauge). */
+export interface ContextInfo {
+  /** 0–100+: of an agent run, its pressure before the last model call; of a local chat, the prompt over the window. */
+  percent: number;
+  /** "3/24": the agent run's step, while it works. */
+  step?: string;
+  /** Local chat: prompt tokens and the model's context window. */
+  tokens?: number;
+  window?: number;
+  source: "agent" | "chat";
 }
 
 const KEY = "jarvis.conversations";
