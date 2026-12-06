@@ -29,7 +29,7 @@ agents work on your workspace. The extension is just another client of `ai serve
 
 1. Run a Brain Server on the GPU machine (`ai server`) and, on this machine, a relay so agents
    work on your files: `ai server --relay http://gpu-box:9999`.
-2. Install: `code --install-extension jarvis-vscode-0.9.0.vsix`.
+2. Install: `code --install-extension jarvis-vscode-0.9.1.vsix`.
 3. Set `jarvis.serverUrl` to `http://localhost:9999` (the relay) and reload the window.
 4. *Jarvis: Pair Device* and type the 6-digit code the server prints, for agents and the chat agent.
 

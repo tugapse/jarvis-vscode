@@ -3,7 +3,7 @@
 How to set the extension up, what each part does and what happens behind it. The
 [README](../README.md) has the short version.
 
-> Written for v0.9.0, with ai v3.31. Changes per version: [CHANGELOG](../CHANGELOG.md).
+> Written for v0.9.1, with ai v3.31. Changes per version: [CHANGELOG](../CHANGELOG.md).
 
 ## 1. How it fits together
 
@@ -34,7 +34,7 @@ must be in the Brain's `SERVER_TRUSTED_NETWORKS` (LAN and Tailscale are trusted 
 ## 2. Install
 
 ```bash
-code --install-extension jarvis-vscode-0.9.0.vsix
+code --install-extension jarvis-vscode-0.9.1.vsix
 ```
 
 Then set `jarvis.serverUrl` (Settings → *Jarvis*) and reload the window. The status bar shows

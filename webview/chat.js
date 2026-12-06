@@ -712,7 +712,7 @@ function handle(/** @type {any} */ msg) {
       ];
       updateMode();
       break;
-    case "context":
+    case "contextUse":
       showContext(msg.context);
       break;
     case "pipeline":

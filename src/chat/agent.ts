@@ -112,7 +112,7 @@ export async function runAgentTurn(
         step: typeof it === "number" && typeof max === "number" ? `${it}/${max}` : undefined,
         source: "agent",
       };
-      post({ type: "context", context });
+      post({ type: "contextUse", context });
     }
     if (e.type === "answer_token") {
       if (!answering) {

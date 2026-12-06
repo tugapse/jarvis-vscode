@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.9.1] - 2026-12-06
+
+### Bug Fixes
+- fix: The context bar shows up: its webview message shared the name `context` with the editor-context chip's, which took it first
+
 ## [v0.9.0] - 2026-12-06
 
 ### Features

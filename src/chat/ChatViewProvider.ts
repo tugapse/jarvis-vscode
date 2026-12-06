@@ -125,13 +125,13 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.lastPromptIndex = -1;
     this.post({ type: "cleared" });
     this.post({ type: "pipeline", name: null });
-    this.post({ type: "context", context: null });
+    this.post({ type: "contextUse", context: null });
   }
 
   /** Keeps the conversation's context use for the bar above the input (undefined: not known). */
   private setContext(context: ContextInfo | undefined): void {
     this.conv.context = context;
-    this.post({ type: "context", context: context ?? null });
+    this.post({ type: "contextUse", context: context ?? null });
   }
 
   /** After a local chat reply: the loaded model's prompt tokens over its window (GET /api/v1/stats). */
@@ -266,7 +266,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.whenReady(() => {
       this.post({ type: "restore", items: this.conv.transcript });
       this.post({ type: "pipeline", name: this.conv.pipeline ?? null });
-      this.post({ type: "context", context: this.conv.context ?? null });
+      this.post({ type: "contextUse", context: this.conv.context ?? null });
     });
   }
 
@@ -298,7 +298,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         this.pushContext();
         if (this.conv.transcript.length) this.post({ type: "restore", items: this.conv.transcript });
         this.post({ type: "pipeline", name: this.conv.pipeline ?? null });
-        this.post({ type: "context", context: this.conv.context ?? null });
+        this.post({ type: "contextUse", context: this.conv.context ?? null });
         void this.loadModels();
         void this.loadPersonas();
         void this.refreshAuth();
