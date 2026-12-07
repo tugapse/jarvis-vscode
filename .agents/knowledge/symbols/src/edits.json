@@ -1,0 +1,336 @@
+{
+  "source_path": "/src/edits.ts",
+  "symbols": [
+    {
+      "id": "/src/edits.ts#EditTarget",
+      "label": "Interface",
+      "name": "EditTarget",
+      "parent": "",
+      "signature": "export interface EditTarget { uri: vscode.Uri; range?: { start: number; end: number }; }",
+      "description": "Defines the target location for an edit, specifying the URI of the file and an optional line range for replacement.",
+      "params": {
+        "uri": "The URI of the document to be edited",
+        "range": "Optional range object specifying the 0-based start and end lines to replace"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#FenceInfo",
+      "label": "Interface",
+      "name": "FenceInfo",
+      "parent": "",
+      "signature": "export interface FenceInfo { lang: string; path?: string; startLine?: number; endLine?: number; }",
+      "description": "Holds parsed information about a code block fence, including the language, file path, and line numbers.",
+      "params": {
+        "lang": "The language identifier of the code block",
+        "path": "Optional file path derived from the fence",
+        "startLine": "Optional 1-based starting line number from the model",
+        "endLine": "Optional 1-based ending line number from the model"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#SCHEME",
+      "label": "Constant",
+      "name": "SCHEME",
+      "parent": "",
+      "signature": "const SCHEME = \"jarvis-proposal\";",
+      "description": "A constant string defining the custom URI scheme used for proposal documents.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#parseFenceInfo",
+      "label": "Function",
+      "name": "parseFenceInfo",
+      "parent": "",
+      "signature": "export function parseFenceInfo(info: string): FenceInfo",
+      "description": "Parses a string containing fence information into a structured FenceInfo object by analyzing various expected string formats.",
+      "params": {
+        "info": "The raw string containing fence information"
+      },
+      "returns": "A FenceInfo object containing parsed language, path, and line numbers",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#resolvePath",
+      "label": "Function",
+      "name": "resolvePath",
+      "parent": "",
+      "signature": "export async function resolvePath(p: string): Promise<{ uri: vscode.Uri; exists: boolean } | null>",
+      "description": "Attempts to resolve a model-provided path string into a valid vscode.Uri by first checking open documents, then absolute paths, and finally workspace folders or file searches.",
+      "params": {
+        "p": "The path string provided by the model"
+      },
+      "returns": "An object containing the resolved URI and existence status, or null if no match is found",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "exists"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#exists",
+      "label": "Function",
+      "name": "exists",
+      "parent": "",
+      "signature": "async function exists(uri: vscode.Uri): Promise<boolean>",
+      "description": "Checks if a given vscode.Uri points to an existing file or directory by attempting to stat it.",
+      "params": {
+        "uri": "The URI to check for existence"
+      },
+      "returns": "A boolean indicating if the URI exists",
+      "raises": [],
+      "side_effects": "Performs file system stat operation via vscode.workspace.fs.stat",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#Proposal",
+      "label": "Type",
+      "name": "Proposal",
+      "parent": "",
+      "signature": "interface Proposal { target: vscode.Uri; isNew: boolean; original: string; proposed: string; resolve: (applied: boolean) => void; }",
+      "description": "Internal structure holding the state of a single code proposal, including its target, content, and a resolution callback.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#EditProposals",
+      "label": "Class",
+      "name": "EditProposals",
+      "parent": "",
+      "signature": "export class EditProposals implements vscode.TextDocumentContentProvider, vscode.Disposable",
+      "description": "Service that manages and presents proposed code edits by implementing TextDocumentContentProvider and Disposable. It registers commands to accept or reject proposals, displaying them as diffs against the original file.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "Registers commands with VS Code API; manages state in internal Map; interacts with VS Code API for diffs and edits.",
+      "calls": [
+        "vscode.workspace.registerTextDocumentContentProvider",
+        "vscode.commands.registerCommand"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#EditProposals.constructor",
+      "label": "Constructor",
+      "name": "EditProposals.constructor",
+      "parent": "EditProposals",
+      "signature": "constructor()",
+      "description": "Initializes the EditProposals service by registering the content provider and the accept/reject commands with the VS Code API.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "Registers listeners and commands with the VS Code environment.",
+      "calls": [
+        "vscode.workspace.registerTextDocumentContentProvider",
+        "vscode.commands.registerCommand"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#EditProposals.provideTextDocumentContent",
+      "label": "Method",
+      "name": "EditProposals.provideTextDocumentContent",
+      "parent": "EditProposals",
+      "signature": "provideTextDocumentContent(uri: vscode.Uri): string",
+      "description": "Provides the content for a document URI matching the custom proposal scheme by retrieving the proposed text from the internal map.",
+      "params": {
+        "uri": "The URI for which content is requested"
+      },
+      "returns": "The proposed string content, or an empty string if no proposal exists for that URI",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#EditProposals.propose",
+      "label": "Method",
+      "name": "EditProposals.propose",
+      "parent": "EditProposals",
+      "signature": "async propose(target: EditTarget, code: string, isNew = false): Promise<boolean>",
+      "description": "Initiates the proposal process. If the target is new, it calls proposeText with the new content. Otherwise, it opens the existing document, calculates the proposed content by replacing lines or matching EOL, and then calls proposeText.",
+      "params": {
+        "target": "The EditTarget defining where the edit should occur",
+        "code": "The proposed code content",
+        "isNew": "Boolean indicating if the target file is new"
+      },
+      "returns": "A promise resolving to true if the proposal process is initiated successfully",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "ensureTrailingNewline",
+        "replaceLines",
+        "matchEol",
+        "proposeText"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#EditProposals.proposeText",
+      "label": "Method",
+      "name": "EditProposals.proposeText",
+      "parent": "EditProposals",
+      "signature": "async proposeText(target: EditTarget, proposed: string, isNew = false): Promise<boolean>",
+      "description": "Handles the core logic of presenting a proposal. It retrieves the original content if not new, generates a unique proposal URI, opens a diff view using vscode.commands.executeCommand(\"vscode.diff\"), and prompts the user for acceptance or rejection.",
+      "params": {
+        "target": "The EditTarget defining the target location",
+        "proposed": "The proposed content string",
+        "isNew": "Boolean indicating if the target file is new"
+      },
+      "returns": "A promise resolving to true if the proposal process is initiated",
+      "raises": [],
+      "side_effects": "Opens a diff view and prompts the user via vscode.window.showInformationMessage.",
+      "calls": [
+        "path.basename",
+        "vscode.Uri.from",
+        "vscode.commands.executeCommand",
+        "vscode.window.showInformationMessage"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#EditProposals.finish",
+      "label": "Method",
+      "name": "EditProposals.finish",
+      "parent": "EditProposals",
+      "signature": "private async finish(uri: vscode.Uri | undefined, accept: boolean): Promise<void>",
+      "description": "Finalizes the proposal by applying the changes or discarding them. If accepted, it constructs a WorkspaceEdit to either create a new file or replace content in an existing file, while checking if the original file has been modified since the proposal was made.",
+      "params": {
+        "uri": "The URI of the proposal to finish, or undefined if derived from active tab",
+        "accept": "Boolean indicating whether the user accepted the changes"
+      },
+      "returns": "void",
+      "raises": [],
+      "side_effects": "Mutates the file system via vscode.workspace.applyEdit; resolves the proposal's promise.",
+      "calls": [
+        "this.activeProposalUri",
+        "this.closeDiff",
+        "vscode.workspace.openTextDocument",
+        "vscode.window.showWarningMessage",
+        "vscode.workspace.applyEdit",
+        "vscode.window.showInformationMessage",
+        "vscode.window.showErrorMessage",
+        "proposal.resolve"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#EditProposals.activeProposalUri",
+      "label": "Method",
+      "name": "EditProposals.activeProposalUri",
+      "parent": "EditProposals",
+      "signature": "private activeProposalUri(): vscode.Uri | undefined",
+      "description": "Determines the URI of the currently active proposal by inspecting the active tab's input if it is a TabInputTextDiff with the custom proposal scheme.",
+      "params": {},
+      "returns": "The URI of the active proposal, or undefined if none is active",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#EditProposals.closeDiff",
+      "label": "Method",
+      "name": "EditProposals.closeDiff",
+      "parent": "EditProposals",
+      "signature": "private async closeDiff(key: string): Promise<void>",
+      "description": "Closes all VS Code tabs that are currently displaying the specific proposal identified by the key.",
+      "params": {
+        "key": "The unique string key identifying the proposal"
+      },
+      "returns": "void",
+      "raises": [],
+      "side_effects": "Closes tabs within the VS Code editor.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#EditProposals.dispose",
+      "label": "Method",
+      "name": "EditProposals.dispose",
+      "parent": "EditProposals",
+      "signature": "dispose(): void",
+      "description": "Cleans up the service by resolving all pending proposals to false, clearing the internal proposal map, and disposing of all registered VS Code disposables.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "Releases resources held by the service and VS Code API.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#ensureTrailingNewline",
+      "label": "Function",
+      "name": "ensureTrailingNewline",
+      "parent": "",
+      "signature": "function ensureTrailingNewline(s: string): string",
+      "description": "Ensures that the input string ends with a newline character, appending one if it is missing.",
+      "params": {
+        "s": "The input string"
+      },
+      "returns": "The string guaranteed to end with a newline",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#matchEol",
+      "label": "Function",
+      "name": "matchEol",
+      "parent": "",
+      "signature": "function matchEol(doc: vscode.TextDocument, text: string): string",
+      "description": "Adjusts the provided text string to match the line ending convention (CRLF or LF) of the given TextDocument.",
+      "params": {
+        "doc": "The TextDocument whose line ending convention should be matched",
+        "text": "The text content to be adjusted"
+      },
+      "returns": "The text string formatted according to the document's EOL",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/edits.ts#replaceLines",
+      "label": "Function",
+      "name": "replaceLines",
+      "parent": "",
+      "signature": "function replaceLines(doc: vscode.TextDocument, range: { start: number; end: number }, code: string): string",
+      "description": "Replaces a specified range of lines within a document's text content with the provided new code string, respecting the document's line ending.",
+      "params": {
+        "doc": "The TextDocument being modified",
+        "range": "The range object specifying the 0-based start and end lines for replacement",
+        "code": "The replacement code string"
+      },
+      "returns": "The resulting string content after the lines have been replaced",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "component": {
+    "name": "tools",
+    "source_path": "/src/tools.ts",
+    "doc_path": "/src/tools.json",
+    "type": "script"
+  },
+  "vector_memory": {
+    "semantic_summary": "This component serves as the core service layer for enabling an external model to interact with the local VS Code development environment in a read-only manner. It exposes structured tools like file reading, directory listing, smart searching across files, and targeted grepping. It strictly enforces workspace boundaries for all filesystem operations, translating abstract tool calls into concrete, constrained I/O actions."
+  },
+  "graph_nodes": [
+    {
+      "id": "/src/tools.ts#ToolName",
+      "label": "Type",
+      "name": "ToolName",
+      "signature": "type ToolName = \"read_file\" | \"list_dir\" | \"smart_search\" | \"grep_file\";"
+    },
+    {
+      "id": "/src/tools.ts#ToolCall",
+      "label": "Interface",
+      "name": "ToolCall",
+      "signature": "interface ToolCall { name: ToolName; arg: string; }"
+    },
+    {
+      "id": "/src/tools.ts#ToolResult",
+      "label": "Interface",
+      "name": "ToolResult",
+      "signature": "interface ToolResult { call: ToolCall; ok: boolean; label: string; text: string; }"
+    },
+    {
+      "id": "/src/tools.ts#parseToolCalls",
+      "label": "Function",
+      "name": "parseToolCalls",
+      "signature": "export function parseToolCalls(reply: string): ToolCall[]"
+    },
+    {
+      "id": "/src/tools.ts#runTools",
+      "label": "Function",
+      "name": "runTools",
+      "signature": "export async function runTools(calls: ToolCall[]): Promise<ToolResult[]>"
+    },
+    {
+      "id": "/src/tools.ts#toolResultsMessage",
+      "label": "Function",
+      "name": "toolResultsMessage",
+      "signature": "export function toolResultsMessage(results: ToolResult[]): string"
+    },
+    {
+      "id": "/src/tools.ts#root",
+      "label": "Function",
+      "name": "root",
+      "signature": "function root(): vscode.Uri"
+    },
+    {
+      "id": "/src/tools.ts#resolveInWorkspace",
+      "label": "Function",
+      "name": "resolveInWorkspace",
+      "signature": "function resolveInWorkspace(p: string): { uri: vscode.Uri; rel: string }"
+    },
+    {
+      "id": "/src/tools.ts#readFile",
+      "label": "Function",
+      "name": "readFile",
+      "signature": "async function readFile(call: ToolCall): Promise<ToolResult>"
+    },
+    {
+      "id": "/src/tools.ts#listDir",
+      "label": "Function",
+      "name": "listDir",
+      "signature": "async function listDir(call: ToolCall): Promise<ToolResult>"
+    },
+    {
+      "id": "/src/tools.ts#splitArg",
+      "label": "Function",
+      "name": "splitArg",
+      "signature": "function splitArg(arg: string): [string, string]"
+    },
+    {
+      "id": "/src/tools.ts#toRegex",
+      "label": "Function",
+      "name": "toRegex",
+      "signature": "function toRegex(pattern: string): RegExp"
+    },
+    {
+      "id": "/src/tools.ts#readText",
+      "label": "Function",
+      "name": "readText",
+      "signature": "async function readText(uri: vscode.Uri): Promise<string | null>"
+    },
+    {
+      "id": "/src/tools.ts#smartSearch",
+      "label": "Function",
+      "name": "smartSearch",
+      "signature": "async function smartSearch(call: ToolCall): Promise<ToolResult>"
+    },
+    {
+      "id": "/src/tools.ts#grepFile",
+      "label": "Function",
+      "name": "grepFile",
+      "signature": "async function grepFile(call: ToolCall): Promise<ToolResult>"
+    }
+  ],
+  "graph_edges": [
+    {
+      "source": "/src/tools.ts",
+      "target": "/src/tools.json",
+      "relation": "imports"
+    }
+  ],
+  "metadata": {
+    "environment_variables": [],
+    "external_dependencies": [
+      "path",
+      "vscode"
+    ],
+    "has_side_effects": true
+  }
+}

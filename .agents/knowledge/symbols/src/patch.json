@@ -1,0 +1,230 @@
+{
+  "source_path": "/src/patch.ts",
+  "symbols": [
+    {
+      "id": "/src/patch.ts#Hunk",
+      "label": "Interface",
+      "name": "Hunk",
+      "parent": "",
+      "signature": "export interface Hunk { search: string; replace: string; }",
+      "description": "Defines a single patch operation, specifying the exact block of text to search for and the replacement text to insert.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#PatchResult",
+      "label": "Interface",
+      "name": "PatchResult",
+      "parent": "",
+      "signature": "export interface PatchResult { text: string; applied: number; errors: string[]; notes: string[]; }",
+      "description": "Holds the outcome of applying a patch sequence, containing the resulting text, the count of successfully applied hunks, and lists of any errors or notes encountered.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#START",
+      "label": "Constant",
+      "name": "START",
+      "parent": "",
+      "signature": "const START = /^\\s*<{5,9}\\s*SEARCH\\s*$/;",
+      "description": "Regular expression used to identify the starting marker of a patch directive block.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#MIDDLE",
+      "label": "Constant",
+      "name": "MIDDLE",
+      "parent": "",
+      "signature": "const MIDDLE = /^\\s*={5,9}\\s*$/;",
+      "description": "Regular expression used to identify the middle marker separating the search and replace blocks in a patch directive.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#END",
+      "label": "Constant",
+      "name": "END",
+      "parent": "",
+      "signature": "const END = /^\\s*>{5,9}\\s*REPLACE\\s*$/;",
+      "description": "Regular expression used to identify the ending marker of a patch directive block.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#isPatch",
+      "label": "Function",
+      "name": "isPatch",
+      "parent": "",
+      "signature": "export function isPatch(code: string): boolean",
+      "description": "Checks if the provided string of code conforms to the patch file format by searching for the START marker.",
+      "params": {
+        "code": "The string of code to validate against the patch format"
+      },
+      "returns": "true if the code contains a patch marker, false otherwise",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#parsePatch",
+      "label": "Function",
+      "name": "parsePatch",
+      "parent": "",
+      "signature": "export function parsePatch(code: string): Hunk[]",
+      "description": "Parses a string containing patch directives into an array of Hunk objects by iterating through the code and extracting search and replace blocks delimited by specific markers.",
+      "params": {
+        "code": "The string containing patch directives"
+      },
+      "returns": "An array of Hunk objects representing the parsed patches",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#applyPatch",
+      "label": "Function",
+      "name": "applyPatch",
+      "parent": "",
+      "signature": "export function applyPatch(original: string, hunks: Hunk[]): PatchResult",
+      "description": "Applies every hunk in the provided array sequentially to the original code string. If a hunk fails to apply, it is reported as an error and skipped, allowing subsequent hunks to attempt application on the partially modified text.",
+      "params": {
+        "original": "The initial source code string",
+        "hunks": "An array of Hunk objects to apply"
+      },
+      "returns": "A PatchResult object detailing the final text, number of applied hunks, and any associated errors or notes",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "applyHunk"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#applyHunk",
+      "label": "Function",
+      "name": "applyHunk",
+      "parent": "",
+      "signature": "function applyHunk(text: string, hunk: Hunk): { text: string; note?: string } | string",
+      "description": "Attempts to apply a single hunk to the given text. It first tries an exact string match; if that fails, it attempts a line-by-line, context-aware match, re-indenting the replacement text to match the context of the original search block.",
+      "params": {
+        "text": "The current state of the code string",
+        "hunk": "The Hunk object containing search and replace strings"
+      },
+      "returns": "An object containing the modified text and an optional note if a contextual match occurred, or a string describing the failure",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "trimBlankEdges",
+        "firstNonBlank",
+        "leading",
+        "reindent"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#reindent",
+      "label": "Function",
+      "name": "reindent",
+      "parent": "",
+      "signature": "function reindent(line: string, from: string, to: string): string",
+      "description": "Re-indents a given line of text. If the line is not blank, it prepends the target indentation string ('to') to the line, adjusting based on whether the line already starts with the source indentation ('from').",
+      "params": {
+        "line": "The line of text to re-indent",
+        "from": "The indentation string of the original search line",
+        "to": "The target indentation string for the replacement line"
+      },
+      "returns": "The re-indented line of text",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#trimBlankEdges",
+      "label": "Function",
+      "name": "trimBlankEdges",
+      "parent": "",
+      "signature": "function trimBlankEdges(lines: string[]): string[]",
+      "description": "Removes leading and trailing blank lines from an array of strings.",
+      "params": {
+        "lines": "An array of strings"
+      },
+      "returns": "A new array containing only the non-blank lines from the original array",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#firstNonBlank",
+      "label": "Function",
+      "name": "firstNonBlank",
+      "parent": "",
+      "signature": "function firstNonBlank(lines: string[]): number",
+      "description": "Finds the index of the first line in an array that is not entirely whitespace.",
+      "params": {
+        "lines": "An array of strings"
+      },
+      "returns": "The index of the first non-blank line, or 0 if all lines are blank",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#leading",
+      "label": "Function",
+      "name": "leading",
+      "parent": "",
+      "signature": "function leading(line: string): string",
+      "description": "Extracts the leading whitespace (spaces or tabs) from the beginning of a given line.",
+      "params": {
+        "line": "The line from which to extract leading whitespace"
+      },
+      "returns": "The string of leading whitespace, or an empty string if none is found",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/patch.ts#firstLine",
+      "label": "Function",
+      "name": "firstLine",
+      "parent": "",
+      "signature": "function firstLine(s: string): string",
+      "description": "Extracts the first non-empty, trimmed line from a string, truncating it to 40 characters if it exceeds that length, otherwise returning the line as is.",
+      "params": {
+        "s": "The input string"
+      },
+      "returns": "The first line of the string, truncated to 40 characters if necessary",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "component": {
+    "name": "agent.ts",
+    "source_path": "/src/chat/agent.ts",
+    "doc_path": "/src/chat/agent.json",
+    "type": "service"
+  },
+  "vector_memory": {
+    "semantic_summary": "This service orchestrates a single, complete interaction cycle with an AI agent, acting as the core controller for the agent's execution flow. It consumes a stream of events from the JarvisClient, translating raw events into a coherent, user-facing narrative. It manages complex state transitions, including tracking model tokens, logging tool execution steps, and handling user approval prompts to produce a final AgentTurnResult."
+  },
+  "graph_nodes": [
+    {
+      "id": "/src/chat/agent.ts#AgentTurnResult",
+      "label": "Interface",
+      "name": "AgentTurnResult",
+      "signature": "interface AgentTurnResult { text: string; steps: AgentStep[]; sessionId?: string; reason?: string; stats: { ms: number; tokens: number }; context?: ContextInfo; }"
+    },
+    {
+      "id": "/src/chat/agent.ts#runAgentTurn",
+      "label": "Function",
+      "name": "runAgentTurn",
+      "signature": "export async function runAgentTurn(client: JarvisClient, req: AgentRunRequest, post: Post, msgId: number, signal: AbortSignal, onRunId: (runId: string) => void): Promise<AgentTurnResult>"
+    },
+    {
+      "id": "/src/chat/agent.ts#who",
+      "label": "Function",
+      "name": "who",
+      "signature": "function who(e: AgentEvent): string"
+    },
+    {
+      "id": "/src/chat/agent.ts#toolText",
+      "label": "Function",
+      "name": "toolText",
+      "signature": "function toolText(e: AgentEvent): string"
+    },
+    {
+      "id": "/src/chat/agent.ts#resultStatus",
+      "label": "Function",
+      "name": "resultStatus",
+      "signature": "function resultStatus(e: AgentEvent): string"
+    },
+    {
+      "id": "/src/chat/agent.ts#firstLine",
+      "label": "Function",
+      "name": "firstLine",
+      "signature": "function firstLine(text?: string): string"
+    },
+    {
+      "id": "/src/chat/agent.ts#stepLabel",
+      "label": "Function",
+      "name": "stepLabel",
+      "signature": "function stepLabel(e: AgentEvent): string"
+    }
+  ],
+  "graph_edges": [
+    {
+      "source": "/src/chat/agent.ts",
+      "target": "/../api/client.md",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/chat/agent.ts",
+      "target": "/../history.md",
+      "relation": "imports"
+    }
+  ],
+  "metadata": {
+    "environment_variables": [],
+    "external_dependencies": [],
+    "has_side_effects": true
+  }
+}

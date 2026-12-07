@@ -1,0 +1,543 @@
+{
+  "source_path": "/webview/chat.js",
+  "symbols": [
+    {
+      "id": "/webview/chat.js#inline",
+      "label": "Function",
+      "name": "inline",
+      "parent": "",
+      "signature": "function inline(s: string): string",
+      "description": "Escapes HTML entities in a string and wraps selected text within `<code>` tags, applying basic markdown formatting like bold, italic, strikethrough, and links.",
+      "params": {
+        "s": "The string to process"
+      },
+      "returns": "The string with HTML entities escaped and markdown formatted",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#patchHtml",
+      "label": "Function",
+      "name": "patchHtml",
+      "parent": "",
+      "signature": "function patchHtml(lines: string[]): string",
+      "description": "Processes an array of lines to apply specific HTML markers (`SEARCH`, `REPLACE`) used for displaying diffs in patch mode, wrapping lines in spans with 'del', 'add', or no class.",
+      "params": {
+        "lines": "Array of lines from the patch block"
+      },
+      "returns": "A string containing the HTML representation of the patch lines",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#highlight",
+      "label": "Function",
+      "name": "highlight",
+      "parent": "",
+      "signature": "function highlight(code: string, lang: string, final: boolean): string",
+      "description": "Highlights code snippets using highlight.js if the final rendering pass is requested; otherwise, it escapes the code to prevent slow rendering during streaming.",
+      "params": {
+        "code": "The code snippet string",
+        "lang": "The language identifier for highlighting",
+        "final": "Boolean indicating if the final rendering pass is requested"
+      },
+      "returns": "The highlighted code string or the escaped code string",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#splitRow",
+      "label": "Function",
+      "name": "splitRow",
+      "parent": "",
+      "signature": "function splitRow(line: string): string[]",
+      "description": "Splits a markdown table row string by the pipe character '|' after trimming leading/trailing pipes.",
+      "params": {
+        "line": "A string representing a table row"
+      },
+      "returns": "An array of trimmed strings, where each string is a cell in the row",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#render",
+      "label": "Function",
+      "name": "render",
+      "parent": "",
+      "signature": "function render(src: string, final: boolean = false): string",
+      "description": "Parses a raw string containing markdown and `<think>` blocks, rendering it into HTML. It manages collapsible thought blocks and generates 'Apply' buttons for code blocks if the final rendering pass is requested.",
+      "params": {
+        "src": "The raw string content to render",
+        "final": "Boolean indicating if the final rendering pass is requested"
+      },
+      "returns": "The fully rendered HTML string",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#markdown",
+      "label": "Function",
+      "name": "markdown",
+      "parent": "",
+      "signature": "function markdown(src: string, final: boolean = false, nested: boolean = false): string",
+      "description": "Converts a string containing various markdown syntax elements (headings, tables, lists, blockquotes) into corresponding HTML tags.",
+      "params": {
+        "src": "The markdown source string",
+        "final": "Boolean indicating if the final rendering pass is requested",
+        "nested": "Boolean indicating if the markdown is nested within another block"
+      },
+      "returns": "The HTML representation of the markdown content",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#addMessage",
+      "label": "Function",
+      "name": "addMessage",
+      "parent": "",
+      "signature": "function addMessage(role: string, headHtml: string, bodyHtml: string): HTMLElement",
+      "description": "Creates and appends a new message element to the chat history area, setting its role and content, and ensuring the view scrolls to the bottom.",
+      "params": {
+        "role": "The role of the message (e.g., 'user', 'assistant')",
+        "headHtml": "HTML content for the message header",
+        "bodyHtml": "HTML content for the message body"
+      },
+      "returns": "The newly created message HTMLElement",
+      "raises": [],
+      "side_effects": "Mutates the DOM by appending a new message element to the 'messages' container",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#assistantMessage",
+      "label": "Function",
+      "name": "assistantMessage",
+      "parent": "",
+      "signature": "function assistantMessage(o: any, bodyHtml: string): HTMLElement",
+      "description": "Constructs a complete assistant message element, including the steps panel, based on the response object 'o' and the provided body HTML.",
+      "params": {
+        "o": "The response object from the backend",
+        "bodyHtml": "The HTML content for the message body"
+      },
+      "returns": "The constructed assistant message HTMLElement",
+      "raises": [],
+      "side_effects": "Mutates the DOM by adding the message and its steps panel",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#addStep",
+      "label": "Function",
+      "name": "addStep",
+      "parent": "",
+      "signature": "function addStep(el: HTMLElement, step: {ok: boolean, label: string}): void",
+      "description": "Appends a single step (success or failure) to the steps panel of an existing assistant message element, updating the step count.",
+      "params": {
+        "el": "The assistant message HTMLElement",
+        "step": "An object containing the step's success status and label"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Mutates the DOM by adding a step entry to the steps panel",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#finishSteps",
+      "label": "Function",
+      "name": "finishSteps",
+      "parent": "",
+      "signature": "function finishSteps(el: HTMLElement): number",
+      "description": "Finalizes the steps panel of a message by removing it if no steps were recorded, or updating the phase summary text.",
+      "params": {
+        "el": "The assistant message HTMLElement"
+      },
+      "returns": "The number of steps recorded",
+      "raises": [],
+      "side_effects": "Mutates the DOM by removing or updating the steps panel",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#fmtStats",
+      "label": "Function",
+      "name": "fmtStats",
+      "parent": "",
+      "signature": "function fmtStats(s: any): string",
+      "description": "Formats performance statistics (time and tokens) from a statistics object into a readable string, showing time in seconds and tokens per second if applicable.",
+      "params": {
+        "s": "The statistics object containing ms and tokens"
+      },
+      "returns": "A formatted string of performance statistics",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#shortName",
+      "label": "Function",
+      "name": "shortName",
+      "parent": "",
+      "signature": "function shortName(key: string): string",
+      "description": "Extracts the base name from a path-like string by splitting the string by '/' and returning the last segment.",
+      "params": {
+        "key": "The path-like string"
+      },
+      "returns": "The base name of the path",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#fillGrouped",
+      "label": "Function",
+      "name": "fillGrouped",
+      "parent": "",
+      "signature": "function fillGrouped(sel: HTMLSelectElement, top: {value:string,label:string}[], items: {value:string,label:string}[]): void",
+      "description": "Populates a <select> element by first adding predefined 'top' options, followed by grouping the remaining 'items' based on path segments in their labels.",
+      "params": {
+        "sel": "The HTMLSelectElement to populate",
+        "top": "Array of top-level options",
+        "items": "Array of items to be grouped and added"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Mutates the DOM by adding options and optgroups to the select element",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#send",
+      "label": "Function",
+      "name": "send",
+      "parent": "",
+      "signature": "function send(text: string = input.value.trim(), mode: string = contextMode.value): void",
+      "description": "Sends the current input text and context mode to the backend via vscode.postMessage, provided there is content or attached images.",
+      "params": {
+        "text": "The text content of the input field",
+        "mode": "The current context mode"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Sends a message to the VS Code extension host via vscode.postMessage; clears the input field and resets image attachments",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#showContext",
+      "label": "Function",
+      "name": "showContext",
+      "parent": "",
+      "signature": "function showContext(c: any): void",
+      "description": "Updates the context bar UI element based on the provided context object 'c', displaying usage percentage, step information, and token counts.",
+      "params": {
+        "c": "The context object containing usage data"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Mutates the DOM elements related to the context bar",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#renderAttachments",
+      "label": "Function",
+      "name": "renderAttachments",
+      "parent": "",
+      "signature": "function renderAttachments(): void",
+      "description": "Renders the list of image attachments currently held in the 'images' array by creating thumbnail spans.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "Mutates the DOM by displaying or hiding the attachments container",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#showSlash",
+      "label": "Function",
+      "name": "showSlash",
+      "parent": "",
+      "signature": "function showSlash(): void",
+      "description": "Displays the slash command menu if the current input value starts with '/\\w*', filtering the available commands.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "Mutates the DOM by showing the slash menu",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#hideSlash",
+      "label": "Function",
+      "name": "hideSlash",
+      "parent": "",
+      "signature": "function hideSlash(): void",
+      "description": "Hides the slash command menu and resets the slash index.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "Mutates the DOM by hiding the slash menu",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#pickSlash",
+      "label": "Function",
+      "name": "pickSlash",
+      "parent": "",
+      "signature": "function pickSlash(cmd: string): void",
+      "description": "Selects and executes a slash command, either by sending it immediately or by pre-filling the input field with the command.",
+      "params": {
+        "cmd": "The command string to execute"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Mutates the input field and potentially sends a message to the backend",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#handle",
+      "label": "Function",
+      "name": "handle",
+      "parent": "",
+      "signature": "function handle(msg: any): void",
+      "description": "Serves as the central message dispatcher, processing incoming messages from the VS Code extension via a switch statement to trigger appropriate state updates and UI rendering.",
+      "params": {
+        "msg": "The incoming message object from the extension"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Updates global state variables and mutates the DOM based on the message type",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#esc",
+      "label": "Function",
+      "name": "esc",
+      "parent": "",
+      "signature": "const esc = (s: string) => s.replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\").replace(/\"/g, \"&quot;\")",
+      "description": "Escapes HTML entities (&, <, >, \") within a string to ensure it can be safely rendered as plain text in HTML.",
+      "params": {
+        "s": "The string to escape"
+      },
+      "returns": "The string with HTML entities escaped",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#BASE_SLASH",
+      "label": "Constant",
+      "name": "BASE_SLASH",
+      "parent": "",
+      "signature": "const BASE_SLASH = [{ cmd: \"/explain\", desc: \"Explain the code in context\" }, { cmd: \"/fix\", desc: \"Find and fix bugs (patch)\" }, { cmd: \"/doc\", desc: \"Add docs / docstrings (patch)\" }, { cmd: \"/tests\", desc: \"Write unit tests\" }, { cmd: \"/review\", desc: \"Review the code for problems\" }, { cmd: \"/commit\", desc: \"Generate a commit message (Jarvis task)\", now: true }, { cmd: \"/compact\", desc: \"Compress this conversation's context and consolidate memory\", now: true }, { cmd: \"/new\", desc: \"Start a new chat\", now: true }];",
+      "description": "Defines the set of built-in slash commands available in the chat interface.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#SLASH",
+      "label": "Variable",
+      "name": "SLASH",
+      "parent": "",
+      "signature": "let SLASH = BASE_SLASH;",
+      "description": "Holds the current list of available slash commands, which can be dynamically updated by the backend.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#activePipeline",
+      "label": "Variable",
+      "name": "activePipeline",
+      "parent": "",
+      "signature": "let activePipeline = null;",
+      "description": "Stores the name of the currently active pipeline, which dictates the context of the chat session.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#saved",
+      "label": "Variable",
+      "name": "saved",
+      "parent": "",
+      "signature": "const saved = vscode.getState() || {};",
+      "description": "Stores the application state retrieved from vscode.getState(), including contextMode and mode.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "Reads application state from VS Code",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#current",
+      "label": "Variable",
+      "name": "current",
+      "parent": "",
+      "signature": "/** @type {HTMLElement | null} */ let current = null;",
+      "description": "Holds a reference to the currently active assistant message element being streamed.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#currentText",
+      "label": "Variable",
+      "name": "currentText",
+      "parent": "",
+      "signature": "let currentText = \"\";",
+      "description": "Stores the accumulated text content of the assistant's current response as it is being streamed.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#busy",
+      "label": "Variable",
+      "name": "busy",
+      "parent": "",
+      "signature": "let busy = false;",
+      "description": "A boolean flag indicating whether the application is currently busy processing a request (e.g., waiting for a model response).",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#renderPending",
+      "label": "Variable",
+      "name": "renderPending",
+      "parent": "",
+      "signature": "let renderPending = false;",
+      "description": "A flag used to throttle UI rendering updates, ensuring that rendering only occurs after the current animation frame.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#slashIndex",
+      "label": "Variable",
+      "name": "slashIndex",
+      "parent": "",
+      "signature": "let slashIndex = 0;",
+      "description": "Tracks the currently selected index within the displayed slash command menu.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#stickToBottom",
+      "label": "Variable",
+      "name": "stickToBottom",
+      "parent": "",
+      "signature": "let stickToBottom = true;",
+      "description": "A flag determining whether the chat view should automatically scroll to the bottom upon receiving a message.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#contextLabels",
+      "label": "Variable",
+      "name": "contextLabels",
+      "parent": "",
+      "signature": "/** @type {{active: string|null, visible: string|null}} */ let contextLabels = { active: null, visible: null };",
+      "description": "Stores the active and visible context labels received from the backend for display in the context chip.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#images",
+      "label": "Variable",
+      "name": "images",
+      "parent": "",
+      "signature": "/** @type {string[]} */ let images = [];",
+      "description": "An array holding the data URLs of image attachments selected by the user.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#visionModel",
+      "label": "Variable",
+      "name": "visionModel",
+      "parent": "",
+      "signature": "let visionModel = false;",
+      "description": "A boolean flag indicating whether the currently selected model supports vision capabilities.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/webview/chat.js#RELOAD",
+      "label": "Constant",
+      "name": "RELOAD",
+      "parent": "",
+      "signature": "const RELOAD = \"__reload__\";",
+      "description": "A special string used as a value in the model selector to trigger a full model list refresh from the server.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    }
+  ]
+}

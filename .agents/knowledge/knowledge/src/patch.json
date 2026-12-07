@@ -1,0 +1,91 @@
+{
+  "component": {
+    "name": "patch.ts",
+    "source_path": "/src/patch.ts",
+    "doc_path": "/src/patch.json",
+    "type": "utility"
+  },
+  "vector_memory": {
+    "semantic_summary": "This utility component provides core functionality for applying text patches to source code files based on a standardized format. It defines interfaces for Hunk and PatchResult, and implements logic to parse patch directives into structured Hunk objects. The primary function, applyPatch, iteratively applies these hunks, supporting both exact string replacement and context-aware, indentation-preserving line-by-line matching."
+  },
+  "graph_nodes": [
+    {
+      "id": "/src/patch.ts#Hunk",
+      "label": "Interface",
+      "name": "Hunk",
+      "signature": "export interface Hunk { search: string; replace: string; }"
+    },
+    {
+      "id": "/src/patch.ts#PatchResult",
+      "label": "Interface",
+      "name": "PatchResult",
+      "signature": "export interface PatchResult { text: string; applied: number; errors: string[]; notes: string[]; }"
+    },
+    {
+      "id": "/src/patch.ts#isPatch",
+      "label": "Function",
+      "name": "isPatch",
+      "signature": "export function isPatch(code: string): boolean"
+    },
+    {
+      "id": "/src/patch.ts#parsePatch",
+      "label": "Function",
+      "name": "parsePatch",
+      "signature": "export function parsePatch(code: string): Hunk[]"
+    },
+    {
+      "id": "/src/patch.ts#applyPatch",
+      "label": "Function",
+      "name": "applyPatch",
+      "signature": "export function applyPatch(original: string, hunks: Hunk[]): PatchResult"
+    },
+    {
+      "id": "/src/patch.ts#applyHunk",
+      "label": "Function",
+      "name": "applyHunk",
+      "signature": "function applyHunk(text: string, hunk: Hunk): { text: string; note?: string } | string"
+    },
+    {
+      "id": "/src/patch.ts#reindent",
+      "label": "Function",
+      "name": "reindent",
+      "signature": "function reindent(line: string, from: string, to: string): string"
+    },
+    {
+      "id": "/src/patch.ts#trimBlankEdges",
+      "label": "Function",
+      "name": "trimBlankEdges",
+      "signature": "function trimBlankEdges(lines: string[]): string[]"
+    },
+    {
+      "id": "/src/patch.ts#firstNonBlank",
+      "label": "Function",
+      "name": "firstNonBlank",
+      "signature": "function firstNonBlank(lines: string[]): number"
+    },
+    {
+      "id": "/src/patch.ts#leading",
+      "label": "Function",
+      "name": "leading",
+      "signature": "function leading(line: string): string"
+    },
+    {
+      "id": "/src/patch.ts#firstLine",
+      "label": "Function",
+      "name": "firstLine",
+      "signature": "function firstLine(s: string): string"
+    }
+  ],
+  "graph_edges": [
+    {
+      "source": "/src/patch.ts",
+      "target": "/src/patch.json",
+      "relation": "imports"
+    }
+  ],
+  "metadata": {
+    "environment_variables": [],
+    "external_dependencies": [],
+    "has_side_effects": false
+  }
+}

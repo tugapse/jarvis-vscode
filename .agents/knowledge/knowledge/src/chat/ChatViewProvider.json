@@ -1,0 +1,301 @@
+{
+  "component": {
+    "name": "ChatViewProvider",
+    "source_path": "/src/chat/ChatViewProvider.ts",
+    "doc_path": "/src/chat/ChatViewProvider.json",
+    "type": "class"
+  },
+  "vector_memory": {
+    "semantic_summary": "ChatViewProvider is the primary controller for the VS Code Webview panel managing the Jarvis chat interface. It orchestrates the entire chat lifecycle, handling user input, maintaining conversation state via ConversationStore, and communicating with the remote Jarvis API via JarvisClient. It manages context enrichment, session history, and routing between local and agent-based chat modes."
+  },
+  "graph_nodes": [
+    {
+      "id": "/src/chat/ChatViewProvider.ts#ChatViewProvider",
+      "label": "Class",
+      "name": "ChatViewProvider",
+      "signature": "constructor(extensionUri: vscode.Uri, getClient: () => JarvisClient, proposals: EditProposals, store: ConversationStore)"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#resolveWebviewView",
+      "label": "Method",
+      "name": "resolveWebviewView",
+      "signature": "resolveWebviewView(view: vscode.WebviewView): void"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#ask",
+      "label": "Method",
+      "name": "ask",
+      "signature": "ask(prompt: string, context: EditorContext | null): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#newChat",
+      "label": "Method",
+      "name": "newChat",
+      "signature": "newChat(): void"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#setContext",
+      "label": "Method",
+      "name": "setContext",
+      "signature": "setContext(context: ContextInfo | undefined): void"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#localChatContext",
+      "label": "Method",
+      "name": "localChatContext",
+      "signature": "localChatContext(): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#setPipeline",
+      "label": "Method",
+      "name": "setPipeline",
+      "signature": "setPipeline(name: string | undefined): void"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#setStatus",
+      "label": "Method",
+      "name": "setStatus",
+      "signature": "setStatus(online: boolean, model?: string): void"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#pushContext",
+      "label": "Method",
+      "name": "pushContext",
+      "signature": "pushContext(): void"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#showHistory",
+      "label": "Method",
+      "name": "showHistory",
+      "signature": "showHistory(): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#restore",
+      "label": "Method",
+      "name": "restore",
+      "signature": "restore(id: string): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#session",
+      "label": "Method",
+      "name": "session",
+      "signature": "session(): SessionRef"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#emptyConversation",
+      "label": "Method",
+      "name": "emptyConversation",
+      "signature": "emptyConversation(): Conversation"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#whenReady",
+      "label": "Method",
+      "name": "whenReady",
+      "signature": "whenReady(fn: () => void): void"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#post",
+      "label": "Method",
+      "name": "post",
+      "signature": "post(msg: unknown): void"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#config",
+      "label": "Method",
+      "name": "config",
+      "signature": "config(key: string, fallback: T): T"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#onMessage",
+      "label": "Method",
+      "name": "onMessage",
+      "signature": "onMessage(msg: FromWebview): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#hasVision",
+      "label": "Method",
+      "name": "hasVision",
+      "signature": "hasVision(model: string): boolean"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#loadModels",
+      "label": "Method",
+      "name": "loadModels",
+      "signature": "loadModels(): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#loadPersonas",
+      "label": "Method",
+      "name": "loadPersonas",
+      "signature": "loadPersonas(): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#effectiveModel",
+      "label": "Method",
+      "name": "effectiveModel",
+      "signature": "effectiveModel(): Promise<string | undefined>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#personaText",
+      "label": "Method",
+      "name": "personaText",
+      "signature": "personaText(): Promise<string>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#systemPrompt",
+      "label": "Method",
+      "name": "systemPrompt",
+      "signature": "systemPrompt(): Promise<string>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#onSend",
+      "label": "Method",
+      "name": "onSend",
+      "signature": "onSend(text: string, mode: ContextMode, images: string[], engine: \"chat\" | \"agent\" = \"chat\"): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#send",
+      "label": "Method",
+      "name": "send",
+      "signature": "send(prompt: string, context: EditorContext | null, images: string[] = [], shown = prompt): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#fallsBackOn",
+      "label": "Method",
+      "name": "fallsBackOn",
+      "signature": "fallsBackOn(status: number): boolean"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#agentChatUnavailable",
+      "label": "Method",
+      "name": "agentChatUnavailable",
+      "signature": "agentChatUnavailable(hasImages: boolean): string | null"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#serverHost",
+      "label": "Method",
+      "name": "serverHost",
+      "signature": "serverHost(): string"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#serverIsLoopback",
+      "label": "Method",
+      "name": "serverIsLoopback",
+      "signature": "serverIsLoopback(): boolean"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#serverIsLocal",
+      "label": "Method",
+      "name": "serverIsLocal",
+      "signature": "serverIsLocal(): boolean"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#runAgentChat",
+      "label": "Method",
+      "name": "runAgentChat",
+      "signature": "runAgentChat(prompt: string): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#regenerate",
+      "label": "Method",
+      "name": "regenerate",
+      "signature": "regenerate(): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#phase",
+      "label": "Method",
+      "name": "phase",
+      "signature": "phase(id: number, text: string): void"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#step",
+      "label": "Method",
+      "name": "step",
+      "signature": "step(id: number, step: Step): void"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#runConversation",
+      "label": "Method",
+      "name": "runConversation",
+      "signature": "runConversation(note?: string): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#compact",
+      "label": "Method",
+      "name": "compact",
+      "signature": "compact(engine: \"chat\" | \"agent\"): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#commit",
+      "label": "Method",
+      "name": "commit",
+      "signature": "commit(): Promise<void>"
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#html",
+      "label": "Method",
+      "name": "html",
+      "signature": "html(webview: vscode.Webview): string"
+    }
+  ],
+  "graph_edges": [
+    {
+      "source": "/src/chat/ChatViewProvider.ts",
+      "target": "/../api/client.ts",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/chat/ChatViewProvider.ts",
+      "target": "/../commit.ts",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/chat/ChatViewProvider.ts",
+      "target": "/../context.ts",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/chat/ChatViewProvider.ts",
+      "target": "/../edits.ts",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/chat/ChatViewProvider.ts",
+      "target": "/../history.ts",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/chat/ChatViewProvider.ts",
+      "target": "/../tools.ts",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/chat/ChatViewProvider.ts",
+      "target": "/./agent",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/chat/ChatViewProvider.ts",
+      "target": "/./apply",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/chat/ChatViewProvider.ts",
+      "target": "/./prompts",
+      "relation": "imports"
+    }
+  ],
+  "metadata": {
+    "environment_variables": [
+      "jarvis.model",
+      "jarvis.persona",
+      "jarvis.chatEngine",
+      "jarvis.serverUrl"
+    ],
+    "external_dependencies": [
+      "os",
+      "vscode"
+    ],
+    "has_side_effects": true
+  }
+}

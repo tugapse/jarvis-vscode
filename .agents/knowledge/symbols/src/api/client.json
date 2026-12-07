@@ -1,0 +1,608 @@
+{
+  "source_path": "/src/api/client.ts",
+  "symbols": [
+    {
+      "id": "/src/api/client.ts#Health",
+      "label": "Interface",
+      "name": "Health",
+      "parent": "",
+      "signature": "export interface Health { status: string; model: string; loaded: boolean; available: string[]; relay: string | null; api_level?: number; }",
+      "description": "Defines the structure for server health status, including model availability and relay information.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#ModelConfig",
+      "label": "Interface",
+      "name": "ModelConfig",
+      "parent": "",
+      "signature": "export interface ModelConfig { key: string; model_name?: string; model_type?: string; loadable: boolean; vision?: boolean; n_ctx?: number; }",
+      "description": "Defines the configuration parameters for a specific AI model available on the server.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#ChatMessage",
+      "label": "Interface",
+      "name": "ChatMessage",
+      "parent": "",
+      "signature": "export interface ChatMessage { role: \"system\" | \"user\" | \"assistant\"; content: string; images?: string[]; }",
+      "description": "Represents a single message turn in a chat conversation, including optional image data.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#PromptInfo",
+      "label": "Interface",
+      "name": "PromptInfo",
+      "parent": "",
+      "signature": "export interface PromptInfo { name: string; path: string; }",
+      "description": "Contains metadata about a specific prompt available on the server, including its name and path.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#Stats",
+      "label": "Interface",
+      "name": "Stats",
+      "parent": "",
+      "signature": "export interface Stats { active: boolean; model: string; prompt_tokens: number; output_tokens: number; total_tokens: number; window: number; usage_percent: number; }",
+      "description": "Holds usage statistics for the current session or agent run, such as token counts and usage percentage.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#SessionRef",
+      "label": "Interface",
+      "name": "SessionRef",
+      "parent": "",
+      "signature": "export interface SessionRef { folder: string; id: string; title?: string; }",
+      "description": "A reference object used to specify which existing session a new turn should be saved into.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#SessionInfo",
+      "label": "Interface",
+      "name": "SessionInfo",
+      "parent": "",
+      "signature": "export interface SessionInfo { session_id: string; session_folder: string | null; session_title: string | null; last_updated: string | null; filename: string; }",
+      "description": "Provides metadata about a session, such as its ID, title, and last update time.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#SessionContent",
+      "label": "Interface",
+      "name": "SessionContent",
+      "parent": "",
+      "signature": "export interface SessionContent { session_id?: string; session_title?: string; session_folder?: string; last_updated?: string; model?: string; system_prompt?: string | null; messages: Array<{ role: string; content: string; images?: string[] }>; }",
+      "description": "Holds the complete content and history of a specific chat session.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#ChatOptions",
+      "label": "Interface",
+      "name": "ChatOptions",
+      "parent": "",
+      "signature": "export interface ChatOptions { model?: string; session?: SessionRef; systemPrompt?: string; signal?: AbortSignal; onToken: (text: string) => void; }",
+      "description": "Configuration options for streaming a chat completion, including model selection and session targeting.",
+      "params": {
+        "model": "The AI model to use for the completion.",
+        "session": "Reference to an existing session to save the turn into.",
+        "systemPrompt": "A system prompt to override the server's default system messages.",
+        "signal": "An AbortSignal to cancel the request.",
+        "onToken": "A callback function executed for each token received during streaming."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisApiError",
+      "label": "Class",
+      "name": "JarvisApiError",
+      "parent": "",
+      "signature": "export class JarvisApiError extends Error { constructor(message: string, readonly status?: number); }",
+      "description": "Custom error class used to wrap API-specific errors returned by the Brain Server, including HTTP status codes.",
+      "params": {
+        "message": "The error message.",
+        "status": "The HTTP status code associated with the error, if available."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#PairedDevice",
+      "label": "Interface",
+      "name": "PairedDevice",
+      "parent": "",
+      "signature": "export interface PairedDevice { device_id: string; name: string; expires_at: number; token?: string; }",
+      "description": "Represents a device that has successfully paired with the Jarvis server, containing authentication tokens.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#Pipeline",
+      "label": "Interface",
+      "name": "Pipeline",
+      "parent": "",
+      "signature": "export interface Pipeline { name: string; title?: string; description?: string; command?: string | null; }",
+      "description": "Describes an available agent pipeline, including its name, description, and associated command.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#AgentRunRequest",
+      "label": "Interface",
+      "name": "AgentRunRequest",
+      "parent": "",
+      "signature": "export interface AgentRunRequest { prompt: string; pipeline?: string; model?: string; session_id?: string; cwd?: string; on_busy?: \"wait\" | \"fail\" | \"force\"; system_prompt?: string; action?: \"run\" | \"compact\"; }",
+      "description": "The payload structure required to initiate a new agent run on the server.",
+      "params": {
+        "prompt": "The primary prompt for the agent run.",
+        "pipeline": "The name of the pipeline to use.",
+        "model": "The AI model to use.",
+        "session_id": "The ID of the session to run the agent in.",
+        "cwd": "The current working directory for the agent.",
+        "on_busy": "Defines behavior when the server is busy ('wait', 'fail', or 'force').",
+        "system_prompt": "Extra instructions appended to every agent's system prompt.",
+        "action": "Specifies the action to take ('run' or 'compact')."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#AgentEvent",
+      "label": "Interface",
+      "name": "AgentEvent",
+      "parent": "",
+      "signature": "export interface AgentEvent { type: string; seq?: number; agent?: string | null; text?: string; data?: Record<string, unknown>; run_id?: string; session_id?: string; request_id?: string; tool?: string; params?: unknown; preview?: string[]; needs_totp?: boolean; reason?: string; message?: string; }",
+      "description": "Represents a single event received during an agent run, typically streamed via SSE.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient",
+      "label": "Class",
+      "name": "JarvisClient",
+      "parent": "",
+      "signature": "export class JarvisClient { constructor(private readonly baseUrl: string, private clientId?: string, private token?: string); }",
+      "description": "The main client class responsible for all API interactions with the Jarvis Brain Server. It abstracts HTTP communication, handling authentication and session management.",
+      "params": {
+        "baseUrl": "The base URL of the Jarvis Brain Server.",
+        "clientId": "Optional client ID for session tagging.",
+        "token": "Optional device token for unlocking agents and sessions."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.paired",
+      "label": "Property",
+      "name": "JarvisClient.paired",
+      "parent": "JarvisClient",
+      "signature": "get paired(): boolean",
+      "description": "Checks if the client has been successfully paired by verifying the presence of a device token.",
+      "params": {},
+      "returns": "true if a token is present, false otherwise.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.url",
+      "label": "Method",
+      "name": "JarvisClient.url",
+      "parent": "JarvisClient",
+      "signature": "private url(path: string): string",
+      "description": "Constructs a full URL by appending a given path to the client's base URL, ensuring no double slashes exist.",
+      "params": {
+        "path": "The API path to append."
+      },
+      "returns": "the fully qualified URL string.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.request",
+      "label": "Method",
+      "name": "JarvisClient.request",
+      "parent": "JarvisClient",
+      "signature": "private async request(path: string, init: RequestInit = {}, timeoutMs?: number): Promise<Response>",
+      "description": "Handles all HTTP communication with the Brain Server. It constructs requests by setting necessary headers (Cookie, Authorization) and manages timeouts using AbortSignal. It throws JarvisApiError if the response is not OK.",
+      "params": {
+        "path": "The API endpoint path.",
+        "init": "The initial request configuration (headers, body, etc.).",
+        "timeoutMs": "Optional timeout duration in milliseconds."
+      },
+      "returns": "the Response object from the fetch call.",
+      "raises": [
+        "JarvisApiError when the server is unreachable or returns a non-OK status code."
+      ],
+      "side_effects": "Performs network I/O via fetch; modifies headers based on client ID and token.",
+      "calls": [
+        "errorDetail"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.health",
+      "label": "Method",
+      "name": "JarvisClient.health",
+      "parent": "JarvisClient",
+      "signature": "async health(): Promise<Health>",
+      "description": "Retrieves the health status of the local Jarvis Brain Server by calling the /api/health endpoint with a 5000ms timeout.",
+      "params": {},
+      "returns": "a Health object describing the server status.",
+      "raises": [],
+      "side_effects": "Performs a network request to the server.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.brainHealth",
+      "label": "Method",
+      "name": "JarvisClient.brainHealth",
+      "parent": "JarvisClient",
+      "signature": "async brainHealth(): Promise<Health>",
+      "description": "Determines the true health of the inference server. If the local server reports a relay, it recursively calls itself using the relay's URL to fetch the actual model status.",
+      "params": {},
+      "returns": "a Health object, potentially from the relayed server.",
+      "raises": [],
+      "side_effects": "Performs network requests, potentially creating a new JarvisClient instance for the relay.",
+      "calls": [
+        "JarvisClient.health"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.pairStart",
+      "label": "Method",
+      "name": "JarvisClient.pairStart",
+      "parent": "JarvisClient",
+      "signature": "async pairStart(deviceName: string): Promise<{ pairing_id: string; expires_in: number }>",
+      "description": "Initiates the device pairing process by sending a POST request to the pairing start endpoint, returning a pairing ID and expiration time.",
+      "params": {
+        "deviceName": "The name of the device being paired."
+      },
+      "returns": "an object containing the pairing ID and its expiration time.",
+      "raises": [],
+      "side_effects": "Performs a network request to start pairing.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.pairFinish",
+      "label": "Method",
+      "name": "JarvisClient.pairFinish",
+      "parent": "JarvisClient",
+      "signature": "async pairFinish(pairingId: string, code: string): Promise<PairedDevice>",
+      "description": "Completes the device pairing process by sending the pairing ID and a code to the server, returning the resulting PairedDevice object.",
+      "params": {
+        "pairingId": "The ID obtained from pairStart.",
+        "code": "The pairing code provided by the user."
+      },
+      "returns": "a PairedDevice object containing authentication tokens.",
+      "raises": [],
+      "side_effects": "Performs a network request to finish pairing.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.me",
+      "label": "Method",
+      "name": "JarvisClient.me",
+      "parent": "JarvisClient",
+      "signature": "async me(): Promise<PairedDevice>",
+      "description": "Retrieves the current authenticated device information from the server, returning the PairedDevice object.",
+      "params": {},
+      "returns": "a PairedDevice object.",
+      "raises": [],
+      "side_effects": "Performs a network request to fetch user/device info.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.logout",
+      "label": "Method",
+      "name": "JarvisClient.logout",
+      "parent": "JarvisClient",
+      "signature": "async logout(): Promise<void>",
+      "description": "Logs the client out of the Jarvis server by sending a POST request to the logout endpoint.",
+      "params": {},
+      "returns": "void.",
+      "raises": [],
+      "side_effects": "Performs a network request to invalidate the session.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.revokeDevice",
+      "label": "Method",
+      "name": "JarvisClient.revokeDevice",
+      "parent": "JarvisClient",
+      "signature": "async revokeDevice(deviceId: string): Promise<void>",
+      "description": "Revokes access for a specific device ID by sending a DELETE request to the corresponding endpoint.",
+      "params": {
+        "deviceId": "The ID of the device to revoke."
+      },
+      "returns": "void.",
+      "raises": [],
+      "side_effects": "Performs a network request to delete a device entry.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.pipelines",
+      "label": "Method",
+      "name": "JarvisClient.pipelines",
+      "parent": "JarvisClient",
+      "signature": "async pipelines(): Promise<Pipeline[]>",
+      "description": "Fetches a list of all available agent pipelines configured on the server.",
+      "params": {},
+      "returns": "an array of Pipeline objects.",
+      "raises": [],
+      "side_effects": "Performs a network request to list pipelines.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.agentRun",
+      "label": "Method",
+      "name": "JarvisClient.agentRun",
+      "parent": "JarvisClient",
+      "signature": "async *agentRun(body: AgentRunRequest, signal?: AbortSignal): AsyncGenerator<AgentEvent>",
+      "description": "Starts an agent run on the server and yields AgentEvent objects asynchronously until the run is marked as done. Closing the stream does not terminate the running agent.",
+      "params": {
+        "body": "The AgentRunRequest payload defining the run parameters.",
+        "signal": "An optional AbortSignal to cancel the request."
+      },
+      "returns": "an AsyncGenerator yielding AgentEvent objects.",
+      "raises": [
+        "JarvisApiError if the response body is empty."
+      ],
+      "side_effects": "Performs a network request to start an agent run and streams SSE data.",
+      "calls": [
+        "sseData"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.answerPermission",
+      "label": "Method",
+      "name": "JarvisClient.answerPermission",
+      "parent": "JarvisClient",
+      "signature": "async answerPermission(runId: string, requestId: string, decision: \"yes\" | \"no\" | \"always\"): Promise<void>",
+      "description": "Sends a decision ('yes', 'no', or 'always') regarding a specific request ID within an ongoing agent run.",
+      "params": {
+        "runId": "The ID of the agent run.",
+        "requestId": "The ID of the request requiring a decision.",
+        "decision": "The decision to provide ('yes', 'no', or 'always')."
+      },
+      "returns": "void.",
+      "raises": [],
+      "side_effects": "Performs a network request to update the agent run state.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.cancelRun",
+      "label": "Method",
+      "name": "JarvisClient.cancelRun",
+      "parent": "JarvisClient",
+      "signature": "async cancelRun(runId: string): Promise<void>",
+      "description": "Stops an active agent run by sending a POST request to the run's cancellation endpoint.",
+      "params": {
+        "runId": "The ID of the agent run to cancel."
+      },
+      "returns": "void.",
+      "raises": [],
+      "side_effects": "Performs a network request to cancel the agent run.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.modelConfigs",
+      "label": "Method",
+      "name": "JarvisClient.modelConfigs",
+      "parent": "JarvisClient",
+      "signature": "async modelConfigs(folder?: string): Promise<ModelConfig[]>",
+      "description": "Retrieves a list of available model configurations from the server, optionally filtered by a specific folder.",
+      "params": {
+        "folder": "Optional folder path to filter model configurations."
+      },
+      "returns": "an array of ModelConfig objects.",
+      "raises": [],
+      "side_effects": "Performs a network request to list model configurations.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.prompts",
+      "label": "Method",
+      "name": "JarvisClient.prompts",
+      "parent": "JarvisClient",
+      "signature": "async prompts(): Promise<PromptInfo[]>",
+      "description": "Fetches a list of all available prompts defined on the server.",
+      "params": {},
+      "returns": "an array of PromptInfo objects.",
+      "raises": [],
+      "side_effects": "Performs a network request to list prompts.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.prompt",
+      "label": "Method",
+      "name": "JarvisClient.prompt",
+      "parent": "JarvisClient",
+      "signature": "async prompt(path: string): Promise<string>",
+      "description": "Retrieves the full text content of a specific prompt identified by its path on the server.",
+      "params": {
+        "path": "The path to the prompt (e.g., \"system-prompt/task\")."
+      },
+      "returns": "the string content of the prompt, or an empty string if not found.",
+      "raises": [],
+      "side_effects": "Performs a network request to fetch prompt content.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.sessions",
+      "label": "Method",
+      "name": "JarvisClient.sessions",
+      "parent": "JarvisClient",
+      "signature": "async sessions(): Promise<SessionInfo[]>",
+      "description": "Lists all sessions visible to the client, which includes sessions the client itself has created (especially when unpaired).",
+      "params": {},
+      "returns": "an array of SessionInfo objects.",
+      "raises": [],
+      "side_effects": "Performs a network request to list sessions.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.session",
+      "label": "Method",
+      "name": "JarvisClient.session",
+      "parent": "JarvisClient",
+      "signature": "async session(filename: string): Promise<SessionContent>",
+      "description": "Loads the complete content and history of a specific chat session identified by its filename/path.",
+      "params": {
+        "filename": "The path/filename of the session to load."
+      },
+      "returns": "a SessionContent object containing the session history.",
+      "raises": [],
+      "side_effects": "Performs a network request to retrieve session data.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.stats",
+      "label": "Method",
+      "name": "JarvisClient.stats",
+      "parent": "JarvisClient",
+      "signature": "async stats(): Promise<Stats>",
+      "description": "Retrieves the current usage statistics for the active session or agent run from the server.",
+      "params": {},
+      "returns": "a Stats object.",
+      "raises": [],
+      "side_effects": "Performs a network request to fetch usage statistics.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient.chatStream",
+      "label": "Method",
+      "name": "JarvisClient.chatStream",
+      "parent": "JarvisClient",
+      "signature": "async chatStream(messages: ChatMessage[], opts: ChatOptions): Promise<string>",
+      "description": "Streams a chat completion by sending messages to the server. It accumulates the full reply and invokes the onToken callback for each received token.",
+      "params": {
+        "messages": "The array of ChatMessage objects forming the conversation history.",
+        "opts": "Configuration options including model, session targeting, and token callback."
+      },
+      "returns": "the complete concatenated string response from the server.",
+      "raises": [
+        "JarvisApiError if the response body is empty or if the server returns an error payload."
+      ],
+      "side_effects": "Performs network I/O via fetch; mutates the `opts.onToken` callback state.",
+      "calls": [
+        "sseData"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#sseData",
+      "label": "Function",
+      "name": "sseData",
+      "parent": "",
+      "signature": "export async function* sseData(stream: ReadableStream<Uint8Array>): AsyncGenerator<string>",
+      "description": "Parses a raw ReadableStream of Server-Sent Events (SSE) into discrete string data payloads. It buffers incoming chunks and yields data only when a complete event boundary (\\n\\n) is found.",
+      "params": {
+        "stream": "The raw ReadableStream received from the network response."
+      },
+      "returns": "an AsyncGenerator yielding string data payloads.",
+      "raises": [],
+      "side_effects": "Reads from the provided stream and releases the reader lock upon completion or error.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/api/client.ts#errorDetail",
+      "label": "Function",
+      "name": "errorDetail",
+      "parent": "",
+      "signature": "async function errorDetail(res: Response): Promise<string>",
+      "description": "Extracts detailed error information from an HTTP response. It attempts to parse the response body as JSON, and appends specific context based on the HTTP status code (e.g., 401, 403, 409).",
+      "params": {
+        "res": "The HTTP Response object."
+      },
+      "returns": "a string containing the formatted error message from the server.",
+      "raises": [],
+      "side_effects": "Performs network I/O by attempting to read the response body as JSON.",
+      "calls": [],
+      "docstring_drift": ""
+    }
+  ]
+}

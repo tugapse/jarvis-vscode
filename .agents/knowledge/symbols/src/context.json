@@ -1,0 +1,204 @@
+{
+  "source_path": "/src/context.ts",
+  "symbols": [
+    {
+      "id": "/src/context.ts#MAX_FILE_CHARS",
+      "label": "Constant",
+      "name": "MAX_FILE_CHARS",
+      "parent": "",
+      "signature": "const MAX_FILE_CHARS = 60_000;",
+      "description": "Defines the maximum number of characters allowed for an entire file to be sent as context. This limit prevents excessively large payloads when no specific selection is made.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/context.ts#MAX_TOTAL_CHARS",
+      "label": "Constant",
+      "name": "MAX_TOTAL_CHARS",
+      "parent": "",
+      "signature": "const MAX_TOTAL_CHARS = 120_000;",
+      "description": "Defines the maximum total character budget for all visible editors combined. This budget is used to manage the size of the context payload sent to external systems.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/context.ts#ContextMode",
+      "label": "Type",
+      "name": "ContextMode",
+      "parent": "",
+      "signature": "export type ContextMode = \"none\" | \"active\" | \"visible\";",
+      "description": "Defines the possible modes for retrieving context information: 'none', 'active', or 'visible'.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/context.ts#EditorContext",
+      "label": "Interface",
+      "name": "EditorContext",
+      "parent": "",
+      "signature": "export interface EditorContext { label: string; text: string; targets: EditTarget[]; }",
+      "description": "Defines the structure for holding context data extracted from the editor environment. It includes a human-readable label, the raw text content, and an array of code targets specifying locations.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/context.ts#selectionContext",
+      "label": "Function",
+      "name": "selectionContext",
+      "parent": "",
+      "signature": "export function selectionContext(editor = vscode.window.activeTextEditor): EditorContext | null",
+      "description": "Generates an EditorContext based on the text selection within a single provided editor. If no editor is provided, it defaults to the active editor. It returns null if the editor is null or if the editor has no selection.",
+      "params": {
+        "editor": "The VS Code TextEditor instance to analyze; defaults to the active editor."
+      },
+      "returns": "An EditorContext object containing the selected text and location, or null if no selection exists.",
+      "raises": [],
+      "side_effects": "Reads the selection and document content from the provided editor.",
+      "calls": [
+        "relPath"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/context.ts#activeEditorContext",
+      "label": "Function",
+      "name": "activeEditorContext",
+      "parent": "",
+      "signature": "export function activeEditorContext(): EditorContext | null",
+      "description": "Returns the context for the currently active text editor. It first attempts to get the selection context; if that fails (returns null), it falls back to retrieving the entire file context, truncated by MAX_FILE_CHARS.",
+      "params": {},
+      "returns": "The EditorContext for the active editor, or null if no editor is active.",
+      "raises": [],
+      "side_effects": "Reads the state of the active VS Code editor.",
+      "calls": [
+        "selectionContext",
+        "fileContext"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/context.ts#visibleEditorsContext",
+      "label": "Function",
+      "name": "visibleEditorsContext",
+      "parent": "",
+      "signature": "export function visibleEditorsContext(): EditorContext | null",
+      "description": "Aggregates context from all visible and active text editors. It iterates over editors, applying a character budget (MAX_TOTAL_CHARS) to ensure the total payload size is manageable. It prioritizes selection context over full file context when available.",
+      "params": {},
+      "returns": "A combined EditorContext containing aggregated labels, text, and targets from all visible editors, or null if no relevant editors are found.",
+      "raises": [],
+      "side_effects": "Reads the state of all visible and active VS Code editors, potentially truncating content based on budget.",
+      "calls": [
+        "selectionContext",
+        "fileContext"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/context.ts#contextFor",
+      "label": "Function",
+      "name": "contextFor",
+      "parent": "",
+      "signature": "export function contextFor(mode: ContextMode): EditorContext | null",
+      "description": "Acts as a dispatcher function that returns the appropriate EditorContext based on the provided ContextMode. It delegates to activeEditorContext for 'active' mode and visibleEditorsContext for 'visible' mode.",
+      "params": {
+        "mode": "The desired context retrieval mode ('none', 'active', or 'visible')."
+      },
+      "returns": "The EditorContext matching the requested mode, or null if the mode is 'none' or if no context can be retrieved.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "activeEditorContext",
+        "visibleEditorsContext"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/context.ts#fileContext",
+      "label": "Function",
+      "name": "fileContext",
+      "parent": "",
+      "signature": "function fileContext(doc: vscode.TextDocument, maxChars: number): EditorContext",
+      "description": "Generates an EditorContext representing the entire content of a document. If the document's text exceeds the specified maximum character limit, the content is truncated, and a warning note is added to the context.",
+      "params": {
+        "doc": "The VS Code TextDocument object whose content is to be extracted.",
+        "maxChars": "The maximum number of characters allowed for the file content."
+      },
+      "returns": "An EditorContext object containing the full or truncated text of the document.",
+      "raises": [],
+      "side_effects": "Reads the entire text content from the provided TextDocument.",
+      "calls": [
+        "relPath"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/context.ts#relPath",
+      "label": "Function",
+      "name": "relPath",
+      "parent": "",
+      "signature": "export function relPath(uri: vscode.Uri): string",
+      "description": "Converts a VS Code URI object into a relative path string. This path is usable within the context of the current workspace.",
+      "params": {
+        "uri": "The VS Code Uri object."
+      },
+      "returns": "A string representing the path relative to the workspace root.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "vscode.workspace.asRelativePath"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/context.ts#fence",
+      "label": "Function",
+      "name": "fence",
+      "parent": "",
+      "signature": "function fence(title: string, language: string, code: string, note: string): string",
+      "description": "Wraps the provided code snippet in markdown fence syntax. It determines whether to use triple backticks (```) or quadruple backticks (````) based on whether the code already contains markdown fences.",
+      "params": {
+        "title": "A descriptive title for the code block.",
+        "language": "The language identifier for syntax highlighting.",
+        "code": "The raw code content to be wrapped.",
+        "note": "A descriptive note regarding the content (e.g., 'selected lines' or 'TRUNCATED')."
+      },
+      "returns": "A string containing the code wrapped in appropriate markdown fences.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/context.ts#contextLabels",
+      "label": "Function",
+      "name": "contextLabels",
+      "parent": "",
+      "signature": "export function contextLabels(): { active: string | null; visible: string | null }",
+      "description": "Calculates and returns string labels summarizing the context for the active and all visible editors. These labels are intended for display in UI elements like context chips.",
+      "params": {},
+      "returns": "An object containing two string properties: 'active' (label for the active editor) and 'visible' (a comma-separated list of labels for all visible editors).",
+      "raises": [],
+      "side_effects": "Reads the state (selection and document URI) of the active and visible VS Code editors.",
+      "calls": [
+        "relPath"
+      ],
+      "docstring_drift": ""
+    }
+  ]
+}

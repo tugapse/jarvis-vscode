@@ -1,0 +1,123 @@
+{
+  "component": {
+    "name": "history",
+    "source_path": "/src/history.ts",
+    "doc_path": "/src/history.json",
+    "type": "module"
+  },
+  "vector_memory": {
+    "semantic_summary": "This module serves as the core data management service for conversation history within the application. It defines complex data structures like TranscriptItem, Conversation, and ContextInfo to standardize chat data. It provides utilities for normalizing legacy transcript formats and manages persistence via the ConversationStore class, which interacts with VS Code's Memento state to save and retrieve conversation sessions."
+  },
+  "graph_nodes": [
+    {
+      "id": "/src/history.ts#Step",
+      "label": "Interface",
+      "name": "Step",
+      "signature": "export interface Step { ok: boolean; label: string; }"
+    },
+    {
+      "id": "/src/history.ts#AssistantItem",
+      "label": "Interface",
+      "name": "AssistantItem",
+      "signature": "export interface AssistantItem { role: \"assistant\"; text: string; model?: string; id?: number; stats?: { ms: number; tokens: number }; steps?: Step[]; agent?: boolean; }"
+    },
+    {
+      "id": "/src/history.ts#TranscriptItem",
+      "label": "Type",
+      "name": "TranscriptItem",
+      "signature": "export type TranscriptItem = { role: \"user\"; text: string; contextLabel?: string } | AssistantItem;"
+    },
+    {
+      "id": "/src/history.ts#LegacyItem",
+      "label": "Type",
+      "name": "LegacyItem",
+      "signature": "type LegacyItem = TranscriptItem | { role: \"tools\"; items: Step[] };"
+    },
+    {
+      "id": "/src/history.ts#normalizeTranscript",
+      "label": "Function",
+      "name": "normalizeTranscript",
+      "signature": "export function normalizeTranscript(items: LegacyItem[]): TranscriptItem[]"
+    },
+    {
+      "id": "/src/history.ts#Conversation",
+      "label": "Interface",
+      "name": "Conversation",
+      "signature": "export interface Conversation { id: string; title: string; updated: number; history: ChatMessage[]; transcript: TranscriptItem[]; agentSession?: string; chatSession?: string; pipeline?: string; pipelineSession?: string; context?: ContextInfo; }"
+    },
+    {
+      "id": "/src/history.ts#ContextInfo",
+      "label": "Interface",
+      "name": "ContextInfo",
+      "signature": "export interface ContextInfo { percent: number; step?: string; tokens?: number; window?: number; source: \"agent\" | \"chat\"; }"
+    },
+    {
+      "id": "/src/history.ts#ConversationStore",
+      "label": "Class",
+      "name": "ConversationStore",
+      "signature": "export class ConversationStore { constructor(private readonly state: vscode.Memento) {} }"
+    },
+    {
+      "id": "/src/history.ts#list",
+      "label": "Method",
+      "name": "list",
+      "signature": "list(): Conversation[]"
+    },
+    {
+      "id": "/src/history.ts#get",
+      "label": "Method",
+      "name": "get",
+      "signature": "get(id: string): Conversation | undefined"
+    },
+    {
+      "id": "/src/history.ts#save",
+      "label": "Method",
+      "name": "save",
+      "signature": "async save(conv: Conversation): Promise<void>"
+    },
+    {
+      "id": "/src/history.ts#remove",
+      "label": "Method",
+      "name": "remove",
+      "signature": "async remove(id: string): Promise<void>"
+    },
+    {
+      "id": "/src/history.ts#clear",
+      "label": "Method",
+      "name": "clear",
+      "signature": "async clear(): Promise<void>"
+    },
+    {
+      "id": "/src/history.ts#newConversationId",
+      "label": "Function",
+      "name": "newConversationId",
+      "signature": "export function newConversationId(): string"
+    },
+    {
+      "id": "/src/history.ts#titleFrom",
+      "label": "Function",
+      "name": "titleFrom",
+      "signature": "export function titleFrom(text: string): string"
+    },
+    {
+      "id": "/src/history.ts#conversationFromSession",
+      "label": "Function",
+      "name": "conversationFromSession",
+      "signature": "export function conversationFromSession(id: string, content: SessionContent, reminder: string): Conversation"
+    }
+  ],
+  "graph_edges": [
+    {
+      "source": "/src/history.ts",
+      "target": "/src/api/client.md",
+      "relation": "imports"
+    }
+  ],
+  "metadata": {
+    "environment_variables": [],
+    "external_dependencies": [
+      "vscode"
+    ],
+    "has_side_effects": true
+  }
+}

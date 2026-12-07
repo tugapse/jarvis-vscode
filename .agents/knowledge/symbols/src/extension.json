@@ -1,0 +1,234 @@
+{
+  "source_path": "/src/extension.ts",
+  "symbols": [
+    {
+      "id": "/src/extension.ts#activate",
+      "label": "Function",
+      "name": "activate",
+      "parent": "",
+      "signature": "export function activate(context: vscode.ExtensionContext): void",
+      "description": "Initializes the VS Code extension by setting up a unique client ID, establishing connections to the configured server URL, and setting up recurring timers for health checks. It orchestrates interactions between various sub-components like AuthStore, JarvisClient, and ChatViewProvider, and registers all public commands and event listeners.",
+      "params": {
+        "context": "The VS Code extension context object"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Mutates context.globalState and context.workspaceState; registers commands and listeners; initiates network calls via JarvisClient.",
+      "calls": [
+        "AuthStore.load",
+        "JarvisClient",
+        "ChatViewProvider",
+        "EditProposals",
+        "ConversationStore",
+        "vscode.window.createStatusBarItem",
+        "auth.pair",
+        "auth.unpair",
+        "chat.refreshAuth",
+        "checkHealth",
+        "schedule"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#checkHealth",
+      "label": "Function",
+      "name": "checkHealth",
+      "parent": "",
+      "signature": "const checkHealth = async (notify = false): Promise<void>",
+      "description": "Polls the remote Jarvis server to determine its operational status and usage statistics. It updates the status bar icon and tooltip to reflect whether the server is online, paired, and what model is loaded; it notifies the user on success or failure.",
+      "params": {
+        "notify": "Boolean flag to trigger user notifications on success or failure"
+      },
+      "returns": "A Promise that resolves when the health check is complete",
+      "raises": [],
+      "side_effects": "Updates the VS Code status bar; calls chat.setStatus to update the chat view state; shows user messages.",
+      "calls": [
+        "JarvisClient.brainHealth",
+        "JarvisClient.stats",
+        "chat.setStatus"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#schedule",
+      "label": "Function",
+      "name": "schedule",
+      "parent": "",
+      "signature": "const schedule = () => { ... }",
+      "description": "Sets up or resets the recurring timer responsible for periodically calling checkHealth. It reads the desired interval from the configuration, ensuring a minimum interval of 5 seconds.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "Sets up or clears a NodeJS.Timeout interval.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#contextChanged",
+      "label": "Function",
+      "name": "contextChanged",
+      "parent": "",
+      "signature": "const contextChanged = () => { ... }",
+      "description": "Clears any pending context push timer and schedules a new one to call chat.pushContext after a short delay (150ms). This ensures that context updates are debounced when the active editor or selection changes.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "Sets a NodeJS.Timeout.",
+      "calls": [
+        "chat.pushContext"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#requireSelection",
+      "label": "Function",
+      "name": "requireSelection",
+      "parent": "",
+      "signature": "const requireSelection = () => { ... }",
+      "description": "Checks if an active code selection exists in the current editor context. If no selection is found, it displays a warning message to the user and returns null; otherwise, it returns the selection context object.",
+      "params": {},
+      "returns": "The selection context object, or undefined if no selection is present",
+      "raises": [],
+      "side_effects": "Shows a warning message to the user if selection is missing.",
+      "calls": [
+        "selectionContext"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#commitFromScm",
+      "label": "Function",
+      "name": "commitFromScm",
+      "parent": "",
+      "signature": "const commitFromScm = async (arg?: { rootUri?: vscode.Uri }) => { ... }",
+      "description": "Generates a commit message based on the current state of the Git repository. It first retrieves the repository object; if none is found, it shows an error. It then uses vscode.window.withProgress to stream the message generation, updating the input box in the repository view as tokens arrive.",
+      "params": {
+        "arg": "Optional argument containing the rootUri of the repository"
+      },
+      "returns": "A Promise that resolves when the commit message is finalized",
+      "raises": [],
+      "side_effects": "Writes to the repository input box; shows progress and information messages to the user; performs network calls via generateCommitMessage.",
+      "calls": [
+        "pickRepository",
+        "vscode.window.withProgress",
+        "generateCommitMessage"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#jarvis.openChat",
+      "label": "Method",
+      "name": "jarvis.openChat",
+      "parent": "",
+      "signature": "vscode.commands.registerCommand(\"jarvis.openChat\", () => vscode.commands.executeCommand(`${ChatViewProvider.viewId}.focus`))",
+      "description": "Executes the command to focus the Jarvis chat view, allowing the user to interact with the chat interface.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "vscode.commands.executeCommand"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#jarvis.newChat",
+      "label": "Method",
+      "name": "jarvis.newChat",
+      "parent": "",
+      "signature": "vscode.commands.registerCommand(\"jarvis.newChat\", () => chat.newChat())",
+      "description": "Executes the command to initiate a new chat session within the Jarvis interface.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "chat.newChat"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#jarvis.showHistory",
+      "label": "Method",
+      "name": "jarvis.showHistory",
+      "parent": "",
+      "signature": "vscode.commands.registerCommand(\"jarvis.showHistory\", () => chat.showHistory())",
+      "description": "Executes the command to display the conversation history managed by the ConversationStore.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "chat.showHistory"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#jarvis.checkServer",
+      "label": "Method",
+      "name": "jarvis.checkServer",
+      "parent": "",
+      "signature": "vscode.commands.registerCommand(\"jarvis.checkServer\", () => checkHealth(true))",
+      "description": "Executes the command to manually trigger a health check against the Jarvis server, displaying a notification upon completion.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "checkHealth"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#jarvis.generateCommitMessage",
+      "label": "Method",
+      "name": "jarvis.generateCommitMessage",
+      "parent": "",
+      "signature": "vscode.commands.registerCommand(\"jarvis.generateCommitMessage\", commitFromScm)",
+      "description": "Executes the command to generate a commit message for the current Git repository, utilizing the logic in commitFromScm.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "commitFromScm"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#jarvis.explainSelection",
+      "label": "Method",
+      "name": "jarvis.explainSelection",
+      "parent": "",
+      "signature": "vscode.commands.registerCommand(\"jarvis.explainSelection\", async () => { ... })",
+      "description": "Executes the command to ask Jarvis to explain the currently selected code. It first requires a selection and then calls chat.ask with a predefined explanation prompt.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "requireSelection",
+        "chat.ask"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/extension.ts#jarvis.askSelection",
+      "label": "Method",
+      "name": "jarvis.askSelection",
+      "parent": "",
+      "signature": "vscode.commands.registerCommand(\"jarvis.askSelection\", async () => { ... })",
+      "description": "Executes the command to allow the user to ask a custom question about the selected code. It prompts the user for input and then passes the question and the selection context to chat.ask.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "requireSelection",
+        "vscode.window.showInputBox",
+        "chat.ask"
+      ],
+      "docstring_drift": ""
+    }
+  ]
+}

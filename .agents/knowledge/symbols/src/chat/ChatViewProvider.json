@@ -1,0 +1,825 @@
+{
+  "source_path": "/src/chat/ChatViewProvider.ts",
+  "symbols": [
+    {
+      "id": "/src/chat/ChatViewProvider.ts#ChatViewProvider",
+      "label": "Class",
+      "name": "ChatViewProvider",
+      "parent": "",
+      "signature": "export class ChatViewProvider implements vscode.WebviewViewProvider",
+      "description": "Service that implements vscode.WebviewViewProvider to manage the lifecycle of the VS Code Webview panel for the Jarvis chat interface. It orchestrates user input handling, conversation state maintenance, and communication with the Jarvis API, acting as the controller layer for the chat feature.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "Interacts with the filesystem via vscode.workspace.getWorkspaceFolder and vscode.window.activeTextEditor to determine the current working directory; communicates with the network via this.getClient() to interact with the Jarvis server; reads/writes configuration via vscode.workspace.getConfiguration.",
+      "calls": [
+        "JarvisClient.stats",
+        "ConversationStore.save",
+        "vscode.window.createQuickPick",
+        "this.getClient().sessions",
+        "this.store.list",
+        "this.getClient().prompts",
+        "this.getClient().brainHealth",
+        "this.getClient().modelConfigs",
+        "this.getClient().answerPermission",
+        "this.getClient().pipelines",
+        "this.getClient().health",
+        "this.getClient().chatStream",
+        "runAgentTurn",
+        "runTools",
+        "generateCommitMessage"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#ChatViewProvider.viewId",
+      "label": "Constant",
+      "name": "viewId",
+      "parent": "",
+      "signature": "static readonly viewId = \"jarvis.chatView\";",
+      "description": "A static identifier used to reference the chat view within VS Code.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#constructor",
+      "label": "Constructor",
+      "name": "ChatViewProvider.constructor",
+      "parent": "ChatViewProvider",
+      "signature": "constructor(private readonly extensionUri: vscode.Uri, private readonly getClient: () => JarvisClient, proposals: EditProposals, private readonly store: ConversationStore)",
+      "description": "Initializes the ChatViewProvider by setting up its dependencies, including the CodeApplier instance which handles applying edits proposed by the AI.",
+      "params": {
+        "extensionUri": "The URI of the extension package.",
+        "getClient": "A function that returns an instance of JarvisClient.",
+        "proposals": "The proposals object used for applying edits.",
+        "store": "The ConversationStore used for persisting session history."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "CodeApplier"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#resolveWebviewView",
+      "label": "Method",
+      "name": "ChatViewProvider.resolveWebviewView",
+      "parent": "ChatViewProvider",
+      "signature": "resolveWebviewView(view: vscode.WebviewView): void",
+      "description": "Configures the provided vscode.WebviewView instance. It sets options, injects the HTML content, and registers the message handler to process incoming messages from the webview.",
+      "params": {
+        "view": "The vscode.WebviewView instance to configure."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Sets up event listeners on the webview view.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#ask",
+      "label": "Method",
+      "name": "ChatViewProvider.ask",
+      "parent": "ChatViewProvider",
+      "signature": "async ask(prompt: string, context: EditorContext | null): Promise<void>",
+      "description": "Opens the chat panel and sends a user prompt to the chat interface. It ensures the view is ready before dispatching the message.",
+      "params": {
+        "prompt": "The text prompt to send to Jarvis.",
+        "context": "Optional editor context to attach to the prompt."
+      },
+      "returns": "A promise that resolves when the prompt has been sent.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "vscode.commands.executeCommand"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#newChat",
+      "label": "Method",
+      "name": "ChatViewProvider.newChat",
+      "parent": "ChatViewProvider",
+      "signature": "newChat(): void",
+      "description": "Resets the current conversation state by aborting any ongoing operations, clearing the conversation history, and notifying the webview of the reset.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "Aborts any running agent or chat process.",
+      "calls": [
+        "this.post"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#setContext",
+      "label": "Method",
+      "name": "ChatViewProvider.setContext",
+      "parent": "ChatViewProvider",
+      "signature": "private setContext(context: ContextInfo | undefined): void",
+      "description": "Updates the conversation object with the provided context information and notifies the webview of the context change.",
+      "params": {
+        "context": "The context information to set, or undefined if none is available."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Mutates the internal conversation state (this.conv).",
+      "calls": [
+        "this.post"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#localChatContext",
+      "label": "Method",
+      "name": "ChatViewProvider.localChatContext",
+      "parent": "ChatViewProvider",
+      "signature": "private async localChatContext(): Promise<void>",
+      "description": "Retrieves usage statistics from the Jarvis client for the current conversation. If successful, it updates the conversation context with usage metrics and saves the state.",
+      "params": {},
+      "returns": "A promise that resolves when context is updated or an error occurs.",
+      "raises": [],
+      "side_effects": "Reads server stats; mutates conversation state and saves it.",
+      "calls": [
+        "this.getClient().stats",
+        "this.store.save"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#setPipeline",
+      "label": "Method",
+      "name": "ChatViewProvider.setPipeline",
+      "parent": "ChatViewProvider",
+      "signature": "private setPipeline(name: string | undefined): void",
+      "description": "Switches the conversation's pipeline state to a specified pipeline name or clears it. It saves the state and notifies the webview with the pipeline details.",
+      "params": {
+        "name": "The name of the pipeline to switch to, or undefined to clear it."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Mutates the internal conversation state (this.conv) and saves it.",
+      "calls": [
+        "this.store.save",
+        "this.post"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#setStatus",
+      "label": "Method",
+      "name": "ChatViewProvider.setStatus",
+      "parent": "ChatViewProvider",
+      "signature": "setStatus(online: boolean, model?: string): void",
+      "description": "Updates the status displayed in the UI, indicating whether the Jarvis server is online and which model is currently loaded.",
+      "params": {
+        "online": "Boolean indicating server connectivity.",
+        "model": "Optional string specifying the loaded model."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "this.post"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#pushContext",
+      "label": "Method",
+      "name": "ChatViewProvider.pushContext",
+      "parent": "ChatViewProvider",
+      "signature": "pushContext(): void",
+      "description": "Sends the labels for all available context modes to the webview, allowing the UI to display context options.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "this.post"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#showHistory",
+      "label": "Method",
+      "name": "ChatViewProvider.showHistory",
+      "parent": "ChatViewProvider",
+      "signature": "async showHistory(): Promise<void>",
+      "description": "Displays a QuickPick menu listing available Jarvis sessions, merging local and remote copies. It allows the user to select a session to restore or clear all local copies.",
+      "params": {},
+      "returns": "A promise that resolves after the QuickPick is handled.",
+      "raises": [],
+      "side_effects": "Opens a VS Code QuickPick dialog; potentially deletes local session data via ConversationStore.remove or ConversationStore.clear.",
+      "calls": [
+        "vscode.window.createQuickPick",
+        "this.getClient().sessions",
+        "this.store.list",
+        "this.store.remove",
+        "this.store.clear",
+        "this.restore"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#restore",
+      "label": "Method",
+      "name": "ChatViewProvider.restore",
+      "parent": "ChatViewProvider",
+      "signature": "private async restore(id: string): Promise<void>",
+      "description": "Restores a conversation session identified by an ID. It first checks local storage; if not found, it fetches the session from the server. It then resets the internal state and notifies the webview of the restored history and context.",
+      "params": {
+        "id": "The ID of the session to restore."
+      },
+      "returns": "A promise that resolves when the session is restored.",
+      "raises": [],
+      "side_effects": "Mutates internal state (this.conv, this.turnTargets); potentially reads from the server via JarvisClient.session.",
+      "calls": [
+        "this.store.get",
+        "this.getClient().session",
+        "conversationFromSession",
+        "this.store.save",
+        "this.post"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#session",
+      "label": "Method",
+      "name": "ChatViewProvider.session",
+      "parent": "ChatViewProvider",
+      "signature": "private session(): SessionRef",
+      "description": "Constructs and returns a SessionRef object containing the necessary identifiers for the current conversation session.",
+      "params": {},
+      "returns": "A SessionRef object.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#emptyConversation",
+      "label": "Method",
+      "name": "ChatViewProvider.emptyConversation",
+      "parent": "ChatViewProvider",
+      "signature": "private emptyConversation(): Conversation",
+      "description": "Creates and returns a new, empty Conversation object with a unique ID and default title.",
+      "params": {},
+      "returns": "A new Conversation object.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "newConversationId"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#whenReady",
+      "label": "Method",
+      "name": "ChatViewProvider.whenReady",
+      "parent": "ChatViewProvider",
+      "signature": "private whenReady(fn: () => void): void",
+      "description": "Queues a function to be executed only after the view has been fully initialized and marked as ready.",
+      "params": {
+        "fn": "A callback function to execute when ready."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#post",
+      "label": "Method",
+      "name": "ChatViewProvider.post",
+      "parent": "ChatViewProvider",
+      "signature": "private post(msg: unknown): void",
+      "description": "Sends a message object to the webview panel, provided the view exists and is ready.",
+      "params": {
+        "msg": "The message payload to send to the webview."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Sends data to the webview.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#config",
+      "label": "Method",
+      "name": "ChatViewProvider.config",
+      "parent": "ChatViewProvider",
+      "signature": "private config<T>(key: string, fallback: T): T",
+      "description": "Retrieves a configuration value from the 'jarvis' section of the VS Code workspace settings, falling back to a provided default value if the key is not found.",
+      "params": {
+        "key": "The configuration key to look up.",
+        "fallback": "The default value to return if the key is missing."
+      },
+      "returns": "The configuration value of type T.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "vscode.workspace.getConfiguration"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#onMessage",
+      "label": "Method",
+      "name": "ChatViewProvider.onMessage",
+      "parent": "ChatViewProvider",
+      "signature": "private async onMessage(msg: FromWebview): Promise<void>",
+      "description": "Handles incoming messages from the webview. It routes the message based on its type, triggering actions like starting a chat, stopping a run, or applying edits.",
+      "params": {
+        "msg": "The message received from the webview."
+      },
+      "returns": "A promise that resolves after processing the message.",
+      "raises": [],
+      "side_effects": "Triggers various state changes and API calls based on the message type.",
+      "calls": [
+        "this.runAgent",
+        "this.onSend",
+        "this.setPipeline",
+        "this.post",
+        "this.loadModels",
+        "this.loadPersonas",
+        "this.refreshAuth",
+        "this.applier.apply",
+        "this.applier.insert",
+        "this.applier.applyAll"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#hasVision",
+      "label": "Method",
+      "name": "ChatViewProvider.hasVision",
+      "parent": "ChatViewProvider",
+      "signature": "private hasVision(model: string): boolean",
+      "description": "Checks if the specified model, or the currently loaded model, supports vision capabilities by checking the internal set of known vision models.",
+      "params": {
+        "model": "The model key to check for vision support."
+      },
+      "returns": "True if the model supports vision, false otherwise.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#loadModels",
+      "label": "Method",
+      "name": "ChatViewProvider.loadModels",
+      "parent": "ChatViewProvider",
+      "signature": "private async loadModels(): Promise<void>",
+      "description": "Fetches available model configurations and the current brain health status from the Jarvis client. It updates the internal list of vision-capable models and notifies the webview.",
+      "params": {},
+      "returns": "A promise that resolves when models are loaded.",
+      "raises": [],
+      "side_effects": "Reads server health and model configurations; updates internal state and posts to webview.",
+      "calls": [
+        "this.getClient().modelConfigs",
+        "this.getClient().brainHealth",
+        "this.post"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#loadPersonas",
+      "label": "Method",
+      "name": "ChatViewProvider.loadPersonas",
+      "parent": "ChatViewProvider",
+      "signature": "private async loadPersonas(): Promise<void>",
+      "description": "Retrieves available system prompts (personas) from the Jarvis server. It populates a list of selectable personas, including a built-in option, and notifies the webview.",
+      "params": {},
+      "returns": "A promise that resolves when personas are loaded.",
+      "raises": [],
+      "side_effects": "Reads prompts from the server; updates internal persona cache and posts to webview.",
+      "calls": [
+        "this.getClient().prompts",
+        "this.post"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#effectiveModel",
+      "label": "Method",
+      "name": "ChatViewProvider.effectiveModel",
+      "parent": "ChatViewProvider",
+      "signature": "private async effectiveModel(): Promise<string | undefined>",
+      "description": "Determines the model to be used for the next request. It checks the user's selection, then verifies the server's currently loaded model via brain health. It flags a cold start if the model needs to be loaded or changed.",
+      "params": {},
+      "returns": "A promise resolving to the effective model string or undefined.",
+      "raises": [],
+      "side_effects": "Reads server health; sets the internal coldStart flag.",
+      "calls": [
+        "this.getClient().brainHealth"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#personaText",
+      "label": "Method",
+      "name": "ChatViewProvider.personaText",
+      "parent": "ChatViewProvider",
+      "signature": "private async personaText(): Promise<string>",
+      "description": "Retrieves the text content associated with a given persona path. It first checks the local cache; if missing, it fetches the text from the Jarvis client and caches the result.",
+      "params": {},
+      "returns": "A promise resolving to the trimmed text of the persona.",
+      "raises": [],
+      "side_effects": "Reads from the persona cache and potentially calls the Jarvis client.",
+      "calls": [
+        "this.personaCache.get",
+        "this.getClient().prompt",
+        "this.personaCache.set"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#systemPrompt",
+      "label": "Method",
+      "name": "ChatViewProvider.systemPrompt",
+      "parent": "ChatViewProvider",
+      "signature": "private async systemPrompt(): Promise<string>",
+      "description": "Constructs the final system prompt used for the AI. It fetches the persona text and prepends the base prompt and the defined rules if a persona is selected, otherwise it uses a default system prompt.",
+      "params": {},
+      "returns": "A promise resolving to the complete system prompt string.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "this.personaText"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#onSend",
+      "label": "Method",
+      "name": "ChatViewProvider.onSend",
+      "parent": "ChatViewProvider",
+      "signature": "private async onSend(text: string, mode: ContextMode, images: string[], engine: \"chat\" | \"agent\" = \"chat\"): Promise<void>",
+      "description": "Processes user input text based on whether it starts with a slash command. If it's a command, it routes to specific handlers like newChat or runAgent. Otherwise, it determines the appropriate context and mode to send the message.",
+      "params": {
+        "text": "The raw text input from the user.",
+        "mode": "The context mode selected by the user (e.g., 'chat', 'agent').",
+        "images": "Optional array of image URIs for vision models.",
+        "engine": "The execution engine ('chat' or 'agent')."
+      },
+      "returns": "A promise that resolves after the message is processed.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "this.newChat",
+        "this.commit",
+        "this.compact",
+        "this.setPipeline",
+        "this.runAgent",
+        "this.send"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#send",
+      "label": "Method",
+      "name": "ChatViewProvider.send",
+      "parent": "ChatViewProvider",
+      "signature": "private async send(prompt: string, context: EditorContext | null, images: string[] = [], shown = prompt): Promise<void>",
+      "description": "Sends a user prompt to the chat interface. It first checks for an active operation to prevent concurrent requests. It constructs the message, updates the conversation history, and then decides whether to run the chat agent or the local conversation handler.",
+      "params": {
+        "prompt": "The core text content of the message.",
+        "context": "Optional editor context to attach.",
+        "images": "Optional array of image URIs.",
+        "shown": "The text displayed in the UI (defaults to prompt)."
+      },
+      "returns": "A promise that resolves after the message is sent.",
+      "raises": [],
+      "side_effects": "Mutates conversation history (this.conv.history, this.conv.transcript); posts messages to the webview.",
+      "calls": [
+        "this.hasVision",
+        "this.runAgentChat",
+        "this.runConversation"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#fallsBackOn",
+      "label": "Method",
+      "name": "ChatViewProvider.fallsBackOn",
+      "parent": "ChatViewProvider",
+      "signature": "private fallsBackOn(status: number): boolean",
+      "description": "Determines if a chat-agent error status code warrants falling back to the local chat mode. It specifically checks for 409 (concurrency limit) if the API level is below the concurrent runs threshold, or checks for common client errors (400, 401, 403, 404).",
+      "params": {
+        "status": "The HTTP status code received from the server."
+      },
+      "returns": "True if a fallback should occur, false otherwise.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#agentChatUnavailable",
+      "label": "Method",
+      "name": "ChatViewProvider.agentChatUnavailable",
+      "parent": "ChatViewProvider",
+      "signature": "private agentChatUnavailable(hasImages: boolean): string | null",
+      "description": "Checks various conditions to determine if the chat agent can be used. It checks the configured chat engine, server pairing status, local/loopback status, API level, and image capability.",
+      "params": {
+        "hasImages": "Boolean indicating if the message includes images."
+      },
+      "returns": "A string describing why the agent is unavailable, or null if it is available.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "this.config",
+        "this.serverIsLocal",
+        "this.getClient().paired",
+        "this.serverIsLoopback",
+        "this.apiLevel",
+        "this.agentCwd"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#serverHost",
+      "label": "Method",
+      "name": "ChatViewProvider.serverHost",
+      "parent": "ChatViewProvider",
+      "signature": "private serverHost(): string",
+      "description": "Extracts and normalizes the hostname from the configured server URL, handling potential bracket notation.",
+      "params": {},
+      "returns": "The hostname string.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#serverIsLoopback",
+      "label": "Method",
+      "name": "ChatViewProvider.serverIsLoopback",
+      "parent": "ChatViewProvider",
+      "signature": "private serverIsLoopback(): boolean",
+      "description": "Checks if the configured server URL points to a loopback address (localhost or ::1) or a local IP starting with 127.",
+      "params": {},
+      "returns": "True if the server is loopback.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "this.serverHost"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#serverIsLocal",
+      "label": "Method",
+      "name": "ChatViewProvider.serverIsLocal",
+      "parent": "ChatViewProvider",
+      "signature": "private serverIsLocal(): boolean",
+      "description": "Determines if the Jarvis server is running on the same machine as the VS Code instance by comparing the hostname derived from the URL with the local OS hostname.",
+      "params": {},
+      "returns": "True if the server is local.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "os.hostname",
+        "this.serverHost"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#runAgentChat",
+      "label": "Method",
+      "name": "ChatViewProvider.runAgentChat",
+      "parent": "ChatViewProvider",
+      "signature": "private async runAgentChat(prompt: string): Promise<void>",
+      "description": "Executes the chat conversation through the server's dedicated chat agent pipeline. It manages the entire turn, including streaming responses, handling tool calls, and implementing fallback logic if the server rejects the run.",
+      "params": {
+        "prompt": "The prompt to send to the chat agent."
+      },
+      "returns": "A promise that resolves when the agent run is complete or fails.",
+      "raises": [],
+      "side_effects": "Initiates a network request to the Jarvis server; updates conversation state; may trigger a fallback to local chat.",
+      "calls": [
+        "this.getClient",
+        "this.personaText",
+        "runAgentTurn",
+        "this.post",
+        "this.store.save",
+        "this.runConversation"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#regenerate",
+      "label": "Method",
+      "name": "ChatViewProvider.regenerate",
+      "parent": "ChatViewProvider",
+      "signature": "private async regenerate(): Promise<void>",
+      "description": "Trims the current conversation history back to the last user prompt and then re-runs the conversation using the local chat mechanism.",
+      "params": {},
+      "returns": "A promise that resolves after the conversation is regenerated.",
+      "raises": [],
+      "side_effects": "Mutates conversation history (this.conv.history, this.conv.transcript); triggers a new conversation run.",
+      "calls": [
+        "this.runConversation"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#phase",
+      "label": "Method",
+      "name": "ChatViewProvider.phase",
+      "parent": "ChatViewProvider",
+      "signature": "private phase(id: number, text: string): void",
+      "description": "Sends a phase update message to the webview, indicating the current thinking stage of the AI response.",
+      "params": {
+        "id": "The ID of the current message turn.",
+        "text": "The descriptive text for the current phase."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Sends a message to the webview.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#step",
+      "label": "Method",
+      "name": "ChatViewProvider.step",
+      "parent": "ChatViewProvider",
+      "signature": "private step(id: number, step: Step): void",
+      "description": "Sends a step update message to the webview, typically used when the AI is executing a tool call.",
+      "params": {
+        "id": "The ID of the current message turn.",
+        "step": "The step object detailing the tool execution status."
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Sends a message to the webview.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#runConversation",
+      "label": "Method",
+      "name": "ChatViewProvider.runConversation",
+      "parent": "ChatViewProvider",
+      "signature": "private async runConversation(note?: string): Promise<void>",
+      "description": "Initiates a standard, local chat conversation turn. It streams the response token by token, handles tool execution rounds up to a maximum limit, and updates the conversation state upon completion.",
+      "params": {
+        "note": "An optional note to be included in the final outcome."
+      },
+      "returns": "A promise that resolves when the conversation turn is finished.",
+      "raises": [],
+      "side_effects": "Initiates a network request to the Jarvis client; updates conversation state; sends multiple messages to the webview.",
+      "calls": [
+        "this.getClient",
+        "this.systemPrompt",
+        "parseToolCalls",
+        "runTools",
+        "this.post",
+        "this.localChatContext"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#refreshAuth",
+      "label": "Method",
+      "name": "ChatViewProvider.refreshAuth",
+      "parent": "ChatViewProvider",
+      "signature": "async refreshAuth(): Promise<void>",
+      "description": "Refreshes authentication and pipeline information by querying the Jarvis client for its health and available pipelines. It updates the internal state regarding pairing and available commands.",
+      "params": {},
+      "returns": "A promise that resolves after authentication status is updated.",
+      "raises": [],
+      "side_effects": "Reads server health and pipelines; updates internal state (this.apiLevel, this.pipelineCommands); posts auth status to webview.",
+      "calls": [
+        "this.getClient().health",
+        "this.getClient().pipelines",
+        "this.post"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#agentCwd",
+      "label": "Method",
+      "name": "ChatViewProvider.agentCwd",
+      "parent": "ChatViewProvider",
+      "signature": "private agentCwd(): string | undefined",
+      "description": "Determines the current working directory for agent operations. It prioritizes the active text editor's workspace folder, falling back to the first workspace folder if no editor is active.",
+      "params": {},
+      "returns": "The file system path of the current working directory, or undefined.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "vscode.window.activeTextEditor",
+        "vscode.workspace.getWorkspaceFolder",
+        "vscode.workspace.workspaceFolders"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#runAgent",
+      "label": "Method",
+      "name": "ChatViewProvider.runAgent",
+      "parent": "ChatViewProvider",
+      "signature": "private async runAgent(prompt: string, context: EditorContext | null, pipeline?: string, shown = prompt): Promise<void>",
+      "description": "Executes a prompt using the Jarvis agent pipeline, which operates within the workspace context. It checks for pairing and folder availability before initiating the agent turn, which streams results and updates the state.",
+      "params": {
+        "prompt": "The prompt text to send to the agent.",
+        "context": "Optional editor context.",
+        "pipeline": "Optional pipeline name to use for the run.",
+        "shown": "The text displayed in the UI."
+      },
+      "returns": "A promise that resolves when the agent run is complete or fails.",
+      "raises": [],
+      "side_effects": "Initiates a network request to the Jarvis server; updates conversation state; may trigger a need for pairing.",
+      "calls": [
+        "this.getClient",
+        "this.effectiveModel",
+        "runAgentTurn",
+        "this.post",
+        "this.store.save"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#compact",
+      "label": "Method",
+      "name": "ChatViewProvider.compact",
+      "parent": "ChatViewProvider",
+      "signature": "private async compact(engine: \"chat\" | \"agent\"): Promise<void>",
+      "description": "Triggers the session compaction process on the server. It validates prerequisites like API level and session existence before initiating the agent turn with the 'compact' action.",
+      "params": {
+        "engine": "Specifies whether the compaction applies to 'chat' or 'agent' mode."
+      },
+      "returns": "A promise that resolves when the compaction process is finished.",
+      "raises": [],
+      "side_effects": "Initiates a network request to the Jarvis server; updates conversation state.",
+      "calls": [
+        "this.getClient",
+        "this.effectiveModel",
+        "runAgentTurn",
+        "this.post",
+        "this.store.save"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#commit",
+      "label": "Method",
+      "name": "ChatViewProvider.commit",
+      "parent": "ChatViewProvider",
+      "signature": "private async commit(): Promise<void>",
+      "description": "Executes the Jarvis commit task. It uses the AI to generate a commit message based on the current workspace changes and updates the VS Code Source Control input box with the generated message.",
+      "params": {},
+      "returns": "A promise that resolves when the commit message is generated and applied.",
+      "raises": [],
+      "side_effects": "Interacts with the VS Code Source Control API to populate the input box.",
+      "calls": [
+        "generateCommitMessage",
+        "this.post"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#html",
+      "label": "Method",
+      "name": "ChatViewProvider.html",
+      "parent": "ChatViewProvider",
+      "signature": "private html(webview: vscode.Webview): string",
+      "description": "Generates the complete HTML content for the webview panel. It embeds necessary resources, sets up the content security policy, and includes initial suggestion buttons.",
+      "params": {
+        "webview": "The vscode.Webview instance."
+      },
+      "returns": "The HTML string content for the webview.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/ChatViewProvider.ts#reasonNote",
+      "label": "Function",
+      "name": "reasonNote",
+      "parent": "",
+      "signature": "function reasonNote(reason?: string): string | undefined",
+      "description": "Translates internal server reason codes into human-readable strings for display in the UI. It handles specific known reasons like 'awaiting_user' and replaces underscores in others.",
+      "params": {
+        "reason": "The reason string provided by the AI run."
+      },
+      "returns": "A human-readable string or undefined.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    }
+  ]
+}

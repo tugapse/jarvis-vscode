@@ -1,0 +1,153 @@
+{
+  "source_path": "/src/commit.ts",
+  "symbols": [
+    {
+      "id": "/src/commit.ts#MAX_DIFF_CHARS",
+      "label": "Constant",
+      "name": "MAX_DIFF_CHARS",
+      "parent": "",
+      "signature": "const MAX_DIFF_CHARS = 60_000;",
+      "description": "Defines the maximum character length allowed for the Git diff string before it is truncated to prevent excessive context size for the AI model.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/commit.ts#GitRepository",
+      "label": "Interface",
+      "name": "GitRepository",
+      "parent": "",
+      "signature": "interface GitRepository { rootUri: vscode.Uri; inputBox: { value: string }; diff(cached?: boolean): Promise<string>; }",
+      "description": "Represents the necessary interface for interacting with a Git repository within the VS Code environment, providing access to its root URI, input box, and a method to retrieve the diff.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/commit.ts#GitApi",
+      "label": "Interface",
+      "name": "GitApi",
+      "parent": "",
+      "signature": "interface GitApi { repositories: GitRepository[]; }",
+      "description": "Defines the structure for the Git API provided by the VS Code extension, specifically containing a list of all accessible Git repositories.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/commit.ts#gitApi",
+      "label": "Function",
+      "name": "gitApi",
+      "parent": "",
+      "signature": "function gitApi(): GitApi | undefined",
+      "description": "Retrieves the Git API object from the VS Code extension instance. It checks if the extension is active before attempting to access its exports.",
+      "params": {},
+      "returns": "the GitApi object, or undefined if the extension is not active",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/commit.ts#pickRepository",
+      "label": "Function",
+      "name": "pickRepository",
+      "parent": "",
+      "signature": "export function pickRepository(arg?: { rootUri?: vscode.Uri }): GitRepository | undefined",
+      "description": "Attempts to identify the active Git repository. It first checks if any repositories exist via gitApi. If a rootUri is provided in arguments, it searches for a match. Otherwise, it checks the active text editor's file path to find a containing repository, falling back to returning the first repository found.",
+      "params": {
+        "arg": "optional argument containing a rootUri to check against"
+      },
+      "returns": "the GitRepository object, or undefined if no repository can be found",
+      "raises": [],
+      "side_effects": "reads the active text editor's document URI",
+      "calls": [
+        "gitApi"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/commit.ts#commitTemplate",
+      "label": "Function",
+      "name": "commitTemplate",
+      "parent": "",
+      "signature": "export function commitTemplate(extensionUri: vscode.Uri): { text: string; source: string }",
+      "description": "Reads the commit message template content. It first attempts to read a user-specific template from the directory specified by the AI_ASSISTANT_DIRECTORY environment variable. If that fails, it falls back to reading a bundled template resource located within the extension's media directory.",
+      "params": {
+        "extensionUri": "the URI of the extension"
+      },
+      "returns": "an object containing the template text and its source location",
+      "raises": [],
+      "side_effects": "reads files from the filesystem (user or bundled)",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/commit.ts#CommitResult",
+      "label": "Interface",
+      "name": "CommitResult",
+      "parent": "",
+      "signature": "export interface CommitResult { message: string; repo: GitRepository; staged: boolean; }",
+      "description": "Defines the structure for the result returned after successfully generating a commit message, containing the message text, the repository object used, and a boolean indicating if changes were staged.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/commit.ts#generateCommitMessage",
+      "label": "Function",
+      "name": "generateCommitMessage",
+      "parent": "",
+      "signature": "export async function generateCommitMessage(client: JarvisClient, extensionUri: vscode.Uri, opts: { repo?: GitRepository; model?: string; session?: SessionRef; signal?: AbortSignal; onToken?: (text: string) => void }): Promise<CommitResult>",
+      "description": "Generates a commit message by first determining the relevant Git repository. It calculates the difference between staged and unstaged changes; if no changes exist, it throws an error. It then loads the commit template and constructs a prompt combining the template and the diff, which is streamed to the JarvisClient for processing. The resulting message is cleaned before being returned.",
+      "params": {
+        "client": "the AI client instance",
+        "extensionUri": "the URI of the extension",
+        "opts": "options object containing repository, model name, session reference, abort signal, and token callback"
+      },
+      "returns": "a Promise resolving to the CommitResult object",
+      "raises": [
+        "Error if no Git repository is open",
+        "Error if there are no changes to commit"
+      ],
+      "side_effects": "reads Git state (diff), reads template from filesystem, communicates with JarvisClient",
+      "calls": [
+        "pickRepository",
+        "commitTemplate",
+        "client.prompt",
+        "client.brainHealth",
+        "client.chatStream",
+        "cleanMessage"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/commit.ts#cleanMessage",
+      "label": "Function",
+      "name": "cleanMessage",
+      "parent": "",
+      "signature": "export function cleanMessage(text: string): string",
+      "description": "Post-processes the raw text output received from the AI model. It removes common artifacts such as blocks starting with '<think>' and any markdown code fences (```) found at the beginning or end of lines, finally trimming whitespace.",
+      "params": {
+        "text": "the raw text output from the AI model"
+      },
+      "returns": "the cleaned string",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    }
+  ]
+}

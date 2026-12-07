@@ -1,0 +1,148 @@
+{
+  "component": {
+    "name": "chat.js",
+    "source_path": "/webview/chat.js",
+    "doc_path": "/webview/chat.json",
+    "type": "script"
+  },
+  "vector_memory": {
+    "semantic_summary": "This script serves as the client-side controller for the Jarvis chat interface within a VS Code webview. It manages the entire user interaction loop, including input handling, state persistence via VS Code API, and rendering complex AI responses. It parses markdown, handles code block visualization (including diff patches), and communicates asynchronously with the backend extension to drive conversational state transitions."
+  },
+  "graph_nodes": [
+    {
+      "id": "/webview/chat.js#inline",
+      "label": "Function",
+      "name": "inline",
+      "signature": "function inline(s)"
+    },
+    {
+      "id": "/webview/chat.js#patchHtml",
+      "label": "Function",
+      "name": "patchHtml",
+      "signature": "function patchHtml(lines)"
+    },
+    {
+      "id": "/webview/chat.js#highlight",
+      "label": "Function",
+      "name": "highlight",
+      "signature": "function highlight(code, lang, final)"
+    },
+    {
+      "id": "/webview/chat.js#render",
+      "label": "Function",
+      "name": "render",
+      "signature": "function render(src, final)"
+    },
+    {
+      "id": "/webview/chat.js#markdown",
+      "label": "Function",
+      "name": "markdown",
+      "signature": "function markdown(src, final, nested)"
+    },
+    {
+      "id": "/webview/chat.js#addMessage",
+      "label": "Function",
+      "name": "addMessage",
+      "signature": "function addMessage(role, headHtml, bodyHtml)"
+    },
+    {
+      "id": "/webview/chat.js#assistantMessage",
+      "label": "Function",
+      "name": "assistantMessage",
+      "signature": "function assistantMessage(o, bodyHtml)"
+    },
+    {
+      "id": "/webview/chat.js#addStep",
+      "label": "Function",
+      "name": "addStep",
+      "signature": "function addStep(el, step)"
+    },
+    {
+      "id": "/webview/chat.js#finishSteps",
+      "label": "Function",
+      "name": "finishSteps",
+      "signature": "function finishSteps(el)"
+    },
+    {
+      "id": "/webview/chat.js#fmtStats",
+      "label": "Function",
+      "name": "fmtStats",
+      "signature": "function fmtStats(s)"
+    },
+    {
+      "id": "/webview/chat.js#shortName",
+      "label": "Function",
+      "name": "shortName",
+      "signature": "function shortName(key)"
+    },
+    {
+      "id": "/webview/chat.js#fillGrouped",
+      "label": "Function",
+      "name": "fillGrouped",
+      "signature": "function fillGrouped(sel, top, items)"
+    },
+    {
+      "id": "/webview/chat.js#send",
+      "label": "Function",
+      "name": "send",
+      "signature": "function send(text, mode)"
+    },
+    {
+      "id": "/webview/chat.js#showContext",
+      "label": "Function",
+      "name": "showContext",
+      "signature": "function showContext(c)"
+    },
+    {
+      "id": "/webview/chat.js#renderAttachments",
+      "label": "Function",
+      "name": "renderAttachments",
+      "signature": "function renderAttachments()"
+    },
+    {
+      "id": "/webview/chat.js#showSlash",
+      "label": "Function",
+      "name": "showSlash",
+      "signature": "function showSlash()"
+    },
+    {
+      "id": "/webview/chat.js#hideSlash",
+      "label": "Function",
+      "name": "hideSlash",
+      "signature": "function hideSlash()"
+    },
+    {
+      "id": "/webview/chat.js#pickSlash",
+      "label": "Function",
+      "name": "pickSlash",
+      "signature": "function pickSlash(cmd)"
+    },
+    {
+      "id": "/webview/chat.js#handle",
+      "label": "Function",
+      "name": "handle",
+      "signature": "function handle(msg)"
+    },
+    {
+      "id": "/webview/chat.js#autoGrow",
+      "label": "Function",
+      "name": "autoGrow",
+      "signature": "function autoGrow()"
+    }
+  ],
+  "graph_edges": [
+    {
+      "source": "/webview/chat.js",
+      "target": "/webview/chat.json",
+      "relation": "imports"
+    }
+  ],
+  "metadata": {
+    "environment_variables": [],
+    "external_dependencies": [
+      "highlight.js/lib/common",
+      "vscode"
+    ],
+    "has_side_effects": true
+  }
+}
