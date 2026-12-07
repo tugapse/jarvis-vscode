@@ -611,6 +611,21 @@ messages.addEventListener("click", (/** @type {MouseEvent} */ e) => {
   }
 });
 
+/** An answered permission card shrinks to one line; its preview stays behind a toggle. */
+function collapsePerm(/** @type {HTMLElement} */ perm) {
+  if (perm.classList.contains("answered")) return;
+  perm.classList.add("answered");
+  perm.querySelectorAll(".perm-actions button").forEach((b) => b.remove());
+  const pre = perm.querySelector(".perm-preview");
+  if (pre) {
+    const details = document.createElement("details");
+    details.className = "perm-details";
+    details.innerHTML = "<summary>Details</summary>";
+    pre.replaceWith(details);
+    details.appendChild(pre);
+  }
+}
+
 function copy(/** @type {string} */ text, /** @type {HTMLElement} */ btn) {
   navigator.clipboard.writeText(text).then(() => {
     const old = btn.textContent;
@@ -764,6 +779,7 @@ function handle(/** @type {any} */ msg) {
       const d = msg.decision === "n" || msg.decision === "no" ? "Denied" : msg.decision === "a" || msg.decision === "always" ? "Allowed for this run" : "Allowed";
       perm.querySelector(".perm-state").textContent = d;
       perm.classList.add(d === "Denied" ? "denied" : "allowed");
+      collapsePerm(perm);
       break;
     }
     case "applied": {
