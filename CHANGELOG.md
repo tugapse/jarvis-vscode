@@ -1,5 +1,14 @@
 # Changelog
 
+## [v0.9.2] - unreleased
+
+### Features
+- feat: /doc, /fix and the chat rules ask for one patch block per file, with one SEARCH/REPLACE pair per change, so a whole file is applied with one click
+
+### Bug Fixes
+- fix: Patch and code blocks get Apply / Insert when the model ends the reply without the closing fence (a patch only if its last change is complete)
+- fix: An answered permission card shrinks to one line (its preview behind "Details") and closes as soon as the answer is sent, even if the server doesn't echo it
+
 ## [v0.9.1] - 2026-12-06
 
 ### Bug Fixes

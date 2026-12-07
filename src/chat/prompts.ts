@@ -30,6 +30,7 @@ Then, with the results, read_file the right file and answer. You do not need per
 The user applies your code blocks to files with one click, so:
 - To change an existing file, use a patch block: the language is \`patch\` followed by the path, then one or more SEARCH/REPLACE pairs.
   SEARCH must be copied EXACTLY from the file (same indentation), only the few lines needed, and appear once in the file.
+  Put ALL the changes to one file in ONE patch block, one SEARCH/REPLACE pair per change, in file order: the user applies them with one click.
 \`\`\`patch src/utils.py
 <<<<<<< SEARCH
 def add(a, b):
@@ -55,8 +56,8 @@ export const TOOLS_REMINDER =
 /** Slash commands that become a prompt (the text after the command is added to it). */
 export const SLASH_PROMPTS: Record<string, string> = {
   "/explain": "Explain what this code does, step by step, and point out anything surprising.",
-  "/fix": "Find the bugs in this code and fix them. Use patch blocks for the changes and say briefly what each fix does.",
-  "/doc": "Add documentation comments / docstrings to this code, in the style of its language. Use patch blocks.",
+  "/fix": "Find the bugs in this code and fix them. Use ONE patch block per file, with one SEARCH/REPLACE pair per fix, and say briefly what each fix does.",
+  "/doc": "Add documentation comments / docstrings to this code, in the style of its language. Use ONE patch block per file, with one SEARCH/REPLACE pair per place you document (keep each SEARCH to the few lines where the comment goes), not one block per function.",
   "/tests": "Write unit tests for this code, using the test framework the project already uses (look for it if needed). Give the whole test file in a code block whose info line is the language and its path (e.g. ```python tests/test_app.py), so it can be applied with one click.",
   "/review": "Review this code: bugs, edge cases, security, readability. List the problems by severity, most severe first.",
 };

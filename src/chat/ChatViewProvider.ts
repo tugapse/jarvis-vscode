@@ -323,6 +323,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         if (this.runId) {
           try {
             await this.getClient().answerPermission(this.runId, msg.requestId, msg.decision);
+            // Not every server echoes permission_answered: close the card as soon as the answer is in.
+            this.post({ type: "permissionAnswered", requestId: msg.requestId, decision: msg.decision });
           } catch (err) {
             this.post({ type: "error", message: `Could not answer the permission: ${(err as Error).message}` });
           }
