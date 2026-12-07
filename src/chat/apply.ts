@@ -14,23 +14,36 @@ export class CodeApplier {
     private readonly targetsOf: (msgId: number) => EditTarget[],
   ) {}
 
-  async apply(msgId: number, block: number, info: string, code: string): Promise<void> {
+  /** Applies one code block (diff first); resolves true if the user accepted it. */
+  async apply(msgId: number, block: number, info: string, code: string): Promise<boolean> {
     try {
-      if (isPatch(code)) {
-        await this.applyPatch(msgId, block, info, code);
-        return;
-      }
+      if (isPatch(code)) return await this.applyPatch(msgId, block, info, code);
       const resolved = await this.resolveTarget(msgId, info, code);
       if (!resolved) {
         this.post({ type: "applied", msgId, block, ok: false });
-        return;
+        return false;
       }
       const applied = await this.proposals.propose(resolved.target, code, resolved.isNew);
       this.post({ type: "applied", msgId, block, ok: applied });
+      return applied;
     } catch (err) {
       this.post({ type: "applied", msgId, block, ok: false });
       this.post({ type: "error", message: `Could not apply: ${(err as Error).message}` });
+      return false;
     }
+  }
+
+  /**
+   * Apply all: the blocks one after another, each as its own diff to accept or reject. A patch
+   * reads the file when its turn comes, so several patches to one file stack up.
+   */
+  async applyAll(msgId: number, blocks: { block: number; info: string; code: string }[]): Promise<void> {
+    let applied = 0;
+    for (const [index, b] of blocks.entries()) {
+      this.post({ type: "applyAllProgress", msgId, index, total: blocks.length });
+      if (await this.apply(msgId, b.block, b.info, b.code)) applied++;
+    }
+    this.post({ type: "applyAllProgress", msgId, done: true, applied, total: blocks.length });
   }
 
   async insert(msgId: number, block: number, code: string): Promise<void> {
@@ -47,7 +60,7 @@ export class CodeApplier {
   }
 
   /** A SEARCH/REPLACE block: patch the file's current text, then show the diff. */
-  private async applyPatch(msgId: number, block: number, info: string, code: string): Promise<void> {
+  private async applyPatch(msgId: number, block: number, info: string, code: string): Promise<boolean> {
     const fence = parseFenceInfo(info);
     const turn = this.targetsOf(msgId);
     let uri: vscode.Uri | undefined;
@@ -56,7 +69,7 @@ export class CodeApplier {
       if (!found?.exists) {
         this.post({ type: "applied", msgId, block, ok: false });
         this.post({ type: "error", message: `Patch: can't find ${fence.path} in the workspace.` });
-        return;
+        return false;
       }
       uri = found.uri;
     } else {
@@ -65,14 +78,14 @@ export class CodeApplier {
     }
     if (!uri) {
       this.post({ type: "applied", msgId, block, ok: false });
-      return;
+      return false;
     }
     const doc = await vscode.workspace.openTextDocument(uri);
     const result = applyPatchText(doc.getText(), parsePatch(code));
     if (!result.applied) {
       this.post({ type: "applied", msgId, block, ok: false });
       this.post({ type: "error", message: `Patch for ${relPath(uri)} not applied:\n${result.errors.join("\n")}` });
-      return;
+      return false;
     }
     if (result.errors.length) {
       this.post({
@@ -82,6 +95,7 @@ export class CodeApplier {
     }
     const applied = await this.proposals.proposeText({ uri }, result.text);
     this.post({ type: "applied", msgId, block, ok: applied });
+    return applied;
   }
 
   private async resolveTarget(msgId: number, info: string, code: string): Promise<{ target: EditTarget; isNew: boolean } | undefined> {

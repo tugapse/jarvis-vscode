@@ -237,6 +237,9 @@ details.think .think-body { padding: 4px 0 2px 12px; border-left: 2px solid var(
 .code pre code { white-space: pre; }
 .code pre code .del { color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149); }
 .code pre code .add { color: var(--vscode-gitDecoration-addedResourceForeground, #3fb950); }
+.apply-all-bar { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
+.apply-all { padding: 2px 10px; font-size: 0.9em; }
+.apply-all.done { color: var(--vscode-testing-iconPassed, #3fb950); background: transparent; }
 .code pre code .marker { color: var(--vscode-descriptionForeground); opacity: 0.7; }
 
 /* highlight.js mapped to theme colours */

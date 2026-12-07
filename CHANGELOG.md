@@ -3,6 +3,7 @@
 ## [v0.9.2] - unreleased
 
 ### Features
+- feat: Apply all under a reply with two or more blocks that name a file: the diffs open one after another, each to accept or reject
 - feat: /doc, /fix and the chat rules ask for one patch block per file, with one SEARCH/REPLACE pair per change, so a whole file is applied with one click
 
 ### Bug Fixes
