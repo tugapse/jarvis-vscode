@@ -154,8 +154,12 @@ function markdown(/** @type {string} */ src, final = false, nested = false) {
       const isPatch = lines2.some((l) => /^\s*<{5,9}\s*SEARCH\s*$/.test(l));
       const lang = info.split(/\s+/)[0] || "";
       const target = info.slice(lang.length).trim();
+      // Small models often end the reply without the closing fence: once the reply is finished,
+      // a block left open at its end is complete (a patch only if its last change is closed).
+      const lastLine = [...lines2].reverse().find((l) => l.trim()) || "";
+      const complete = closed || (final && (!isPatch || /^\s*>{5,9}\s*REPLACE\s*$/.test(lastLine)));
       const actions =
-        final && !nested && closed
+        final && !nested && complete
           ? `<button class="apply" title="Show a diff and apply to the file">Apply</button>` +
             `<button class="insert" title="Insert at the cursor / replace the selection">Insert</button>`
           : "";
