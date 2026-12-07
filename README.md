@@ -16,8 +16,8 @@ agents work on your workspace. The extension is just another client of `ai serve
 - **Agent mode** (paired): the server's default pipeline works in the open folder, with **Allow /
   Always / Deny** for risky tools. The model picker lists the server's agent models only. Up to
   `SERVER_AGENT_MAX_RUNS` runs (default 2) go at once on ai v3.30+.
-- **Changing code:** Apply / Insert / Copy on code blocks, diffs with accept/reject, SEARCH/REPLACE
-  patches.
+- **Changing code:** Apply / Insert / Copy on code blocks, Apply all for a reply's blocks, diffs with
+  accept/reject, SEARCH/REPLACE patches.
 - **Context** picker (selection, active file, visible editors), **slash commands** (`/explain`,
   `/fix`, `/doc`, `/tests`, `/review`, `/commit`, `/compact`, `/new`), personas, images for vision models.
 - **Context bar** above the input (ctx %, agent step, tokens / window), as in the web UI; orange

@@ -155,6 +155,9 @@ Finished replies get **Apply / Insert / Copy** on each code block.
   match are listed and the rest still apply.
 - A block with a path and lines (```` ```ts src/app.ts:10-20 ````) replaces those lines; a new path
   creates the file.
+- A reply with two or more blocks that name a file gets **Apply all** under it: the diffs open one
+  after another, each to accept or reject, and the button shows how many were applied. Several
+  patches to the same file stack up, as each one reads the file when its turn comes.
 
 ## 8. Sessions, commit messages, status bar
 

@@ -24,7 +24,8 @@ type FromWebview =
   | { type: "setPersona"; persona: string }
   | { type: "refreshModels" }
   | { type: "apply"; msgId: number; block: number; info: string; code: string }
-  | { type: "insert"; msgId: number; block: number; code: string };
+  | { type: "insert"; msgId: number; block: number; code: string }
+  | { type: "applyAll"; msgId: number; blocks: { block: number; info: string; code: string }[] };
 
 const MAX_TOOL_ROUNDS = 8;
 /** Models folder the model list shows: replies come from agent runs. */
@@ -358,6 +359,9 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         break;
       case "insert":
         await this.applier.insert(msg.msgId, msg.block, msg.code);
+        break;
+      case "applyAll":
+        await this.applier.applyAll(msg.msgId, msg.blocks);
         break;
     }
   }
