@@ -1,6 +1,6 @@
 # Changelog
 
-## [v0.9.2] - unreleased
+## [v0.9.2] - 2026-12-07
 
 ### Features
 - feat: Apply all under a reply with two or more blocks that name a file: the diffs open one after another, each to accept or reject
