@@ -30,6 +30,7 @@ Then, with the results, read_file the right file and answer. You do not need per
 The user applies your code blocks to files with one click, so:
 - To change an existing file, use a patch block: the language is \`patch\` followed by the path, then one or more SEARCH/REPLACE pairs.
   SEARCH must be copied EXACTLY from the file (same indentation), only the few lines needed, and appear once in the file.
+  Put ALL the changes to one file in ONE patch block, one SEARCH/REPLACE pair per change, in file order: the user applies them with one click.
 \`\`\`patch src/utils.py
 <<<<<<< SEARCH
 def add(a, b):
@@ -52,11 +53,25 @@ export const DEFAULT_SYSTEM_PROMPT = `${BASE_PROMPT}\n\n${RULES}`;
 export const TOOLS_REMINDER =
   "\n\n[Workspace tools available: list_dir, read_file, smart_search, grep_file — reply with a ```tool block to use them.]";
 
+/** Slash commands that change files: their prompt gets how to make the changes, per mode. */
+export const EDIT_COMMANDS = new Set(["/fix", "/doc"]);
+
+/**
+ * Chat mode is read-only (the server's chat agent has no write tools): without this, small models
+ * try to call patch_file, fail, and retry until the run's step limit.
+ */
+export const CHAT_EDIT_NOTE =
+  "You cannot change files here and there is no patch_file or write_file tool: write the changes in your answer as ONE ```patch <path> block per file, with one SEARCH/REPLACE pair per change (keep each SEARCH to the few lines around it), in file order. Then stop: the user applies them with one click.";
+
+/** Agent mode writes the files itself: one pass, then stop. */
+export const AGENT_EDIT_NOTE =
+  "Make the changes in the file with your tools, in one pass: one patch per place, never the same place twice. When every change is in, stop and say briefly what you changed.";
+
 /** Slash commands that become a prompt (the text after the command is added to it). */
 export const SLASH_PROMPTS: Record<string, string> = {
   "/explain": "Explain what this code does, step by step, and point out anything surprising.",
-  "/fix": "Find the bugs in this code and fix them. Use patch blocks for the changes and say briefly what each fix does.",
-  "/doc": "Add documentation comments / docstrings to this code, in the style of its language. Use patch blocks.",
+  "/fix": "Find the bugs in this code and fix them, and say briefly what each fix does.",
+  "/doc": "Add documentation comments / docstrings to this code, in the style of its language, where they are missing.",
   "/tests": "Write unit tests for this code, using the test framework the project already uses (look for it if needed). Give the whole test file in a code block whose info line is the language and its path (e.g. ```python tests/test_app.py), so it can be applied with one click.",
   "/review": "Review this code: bugs, edge cases, security, readability. List the problems by severity, most severe first.",
 };

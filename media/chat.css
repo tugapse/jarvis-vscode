@@ -237,6 +237,9 @@ details.think .think-body { padding: 4px 0 2px 12px; border-left: 2px solid var(
 .code pre code { white-space: pre; }
 .code pre code .del { color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149); }
 .code pre code .add { color: var(--vscode-gitDecoration-addedResourceForeground, #3fb950); }
+.apply-all-bar { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
+.apply-all { padding: 2px 10px; font-size: 0.9em; }
+.apply-all.done { color: var(--vscode-testing-iconPassed, #3fb950); background: transparent; }
 .code pre code .marker { color: var(--vscode-descriptionForeground); opacity: 0.7; }
 
 /* highlight.js mapped to theme colours */
@@ -530,5 +533,10 @@ button.stop {
 .perm-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .perm-actions button { padding: 2px 10px; }
 .perm-actions button:disabled { opacity: 0.5; cursor: default; }
+.perm.answered { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 3px 10px; font-size: 0.9em; }
+.perm.answered .perm-head { margin: 0; }
+.perm.answered .perm-actions { order: 1; }
+.perm.answered .perm-details { order: 2; flex-basis: 100%; }
+.perm-details summary { cursor: pointer; user-select: none; font-size: 0.85em; color: var(--vscode-descriptionForeground); }
 .perm-state { font-size: 0.85em; color: var(--vscode-descriptionForeground); }
 .loading-note { margin-left: 8px; font-size: 0.85em; font-style: italic; color: var(--vscode-descriptionForeground); }

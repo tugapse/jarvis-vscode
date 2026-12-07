@@ -103,10 +103,12 @@ function splitRow(/** @type {string} */ line) {
 }
 
 let blockCounter = 0;
+let applyable = 0; // blocks of the reply with Apply and a file path: Apply all shows from 2
 
 /** Renders a reply; `<think>` sections become collapsible blocks. */
 function render(/** @type {string} */ src, final = false) {
   blockCounter = 0;
+  applyable = 0;
   const out = [];
   const re = /<think>([\s\S]*?)(<\/think>|$)/g;
   let last = 0;
@@ -124,6 +126,11 @@ function render(/** @type {string} */ src, final = false) {
     last = m.index + m[0].length;
   }
   out.push(markdown(src.slice(last), final));
+  if (final && applyable >= 2) {
+    out.push(
+      `<div class="apply-all-bar"><button class="apply-all" title="Review and apply every code block of this reply, one diff after another">Apply all (${applyable})</button></div>`,
+    );
+  }
   return out.join("");
 }
 
@@ -154,12 +161,17 @@ function markdown(/** @type {string} */ src, final = false, nested = false) {
       const isPatch = lines2.some((l) => /^\s*<{5,9}\s*SEARCH\s*$/.test(l));
       const lang = info.split(/\s+/)[0] || "";
       const target = info.slice(lang.length).trim();
+      // Small models often end the reply without the closing fence: once the reply is finished,
+      // a block left open at its end is complete (a patch only if its last change is closed).
+      const lastLine = [...lines2].reverse().find((l) => l.trim()) || "";
+      const complete = closed || (final && (!isPatch || /^\s*>{5,9}\s*REPLACE\s*$/.test(lastLine)));
       const actions =
-        final && !nested && closed
+        final && !nested && complete
           ? `<button class="apply" title="Show a diff and apply to the file">Apply</button>` +
             `<button class="insert" title="Insert at the cursor / replace the selection">Insert</button>`
           : "";
       const code = lines2.join("\n");
+      if (actions && target) applyable++;
       out.push(
         `<div class="code" data-block="${nested ? -1 : blockCounter++}" data-info="${esc(info)}">` +
           `<div class="code-head"><span class="label"><span class="lang">${esc(isPatch ? "patch" : lang || "text")}</span>` +
@@ -590,6 +602,19 @@ messages.addEventListener("click", (/** @type {MouseEvent} */ e) => {
     copy(raw || bodyOf(msg).innerText, btn);
     return;
   }
+  if (btn.classList.contains("apply-all") && msg) {
+    const blocks = [...msg.querySelectorAll(".code")]
+      .filter((b) => b.querySelector(".apply:not(.done)") && b.querySelector(".code-head .target"))
+      .map((b) => {
+        const el = /** @type {HTMLElement} */ (b);
+        return { block: Number(el.dataset.block), info: el.dataset.info || "", code: el.querySelector("code")?.textContent || "" };
+      });
+    if (!blocks.length) return;
+    /** @type {HTMLButtonElement} */ (btn).disabled = true;
+    btn.textContent = `Reviewing 1/${blocks.length}…`;
+    vscode.postMessage({ type: "applyAll", msgId: Number(msg.dataset.id), blocks });
+    return;
+  }
   const box = /** @type {HTMLElement | null} */ (btn.closest(".code"));
   if (!box) return;
   const code = box.querySelector("code")?.textContent || "";
@@ -606,6 +631,21 @@ messages.addEventListener("click", (/** @type {MouseEvent} */ e) => {
     vscode.postMessage({ type: "insert", msgId, block, code });
   }
 });
+
+/** An answered permission card shrinks to one line; its preview stays behind a toggle. */
+function collapsePerm(/** @type {HTMLElement} */ perm) {
+  if (perm.classList.contains("answered")) return;
+  perm.classList.add("answered");
+  perm.querySelectorAll(".perm-actions button").forEach((b) => b.remove());
+  const pre = perm.querySelector(".perm-preview");
+  if (pre) {
+    const details = document.createElement("details");
+    details.className = "perm-details";
+    details.innerHTML = "<summary>Details</summary>";
+    pre.replaceWith(details);
+    details.appendChild(pre);
+  }
+}
 
 function copy(/** @type {string} */ text, /** @type {HTMLElement} */ btn) {
   navigator.clipboard.writeText(text).then(() => {
@@ -760,6 +800,7 @@ function handle(/** @type {any} */ msg) {
       const d = msg.decision === "n" || msg.decision === "no" ? "Denied" : msg.decision === "a" || msg.decision === "always" ? "Allowed for this run" : "Allowed";
       perm.querySelector(".perm-state").textContent = d;
       perm.classList.add(d === "Denied" ? "denied" : "allowed");
+      collapsePerm(perm);
       break;
     }
     case "applied": {
@@ -768,6 +809,18 @@ function handle(/** @type {any} */ msg) {
       if (btn) {
         btn.textContent = msg.ok ? (msg.inserted ? "Inserted ✓" : "Applied ✓") : msg.inserted ? "Insert" : "Apply";
         btn.classList.toggle("done", !!msg.ok);
+      }
+      break;
+    }
+    case "applyAllProgress": {
+      const btn = messages.querySelector(`.msg[data-id="${msg.msgId}"] .apply-all`);
+      if (!btn) break;
+      if (msg.done) {
+        btn.textContent = `Applied ${msg.applied}/${msg.total}${msg.applied === msg.total ? " ✓" : ""}`;
+        btn.classList.toggle("done", msg.applied === msg.total);
+        /** @type {HTMLButtonElement} */ (btn).disabled = msg.applied === msg.total;
+      } else {
+        btn.textContent = `Reviewing ${msg.index + 1}/${msg.total}…`;
       }
       break;
     }
