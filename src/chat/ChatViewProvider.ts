@@ -8,7 +8,7 @@ import { AssistantItem, ContextInfo, Conversation, ConversationStore, SESSION_FO
 import { parseToolCalls, runTools, toolResultsMessage } from "../tools";
 import { runAgentTurn } from "./agent";
 import { CodeApplier } from "./apply";
-import { BASE_PROMPT, DEFAULT_SYSTEM_PROMPT, RULES, SLASH_PROMPTS, TOOLS_REMINDER } from "./prompts";
+import { AGENT_EDIT_NOTE, BASE_PROMPT, CHAT_EDIT_NOTE, DEFAULT_SYSTEM_PROMPT, EDIT_COMMANDS, RULES, SLASH_PROMPTS, TOOLS_REMINDER } from "./prompts";
 
 type FromWebview =
   | { type: "ready" }
@@ -307,7 +307,6 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         break;
       case "send":
         if (this.conv.pipeline && !msg.text.startsWith("/")) await this.runAgent(msg.text, contextFor(msg.contextMode), this.conv.pipeline);
-        else if (msg.mode === "agent" && !msg.text.startsWith("/")) await this.runAgent(msg.text, contextFor(msg.contextMode));
         else await this.onSend(msg.text, msg.contextMode, msg.images ?? [], msg.mode ?? "chat");
         break;
       case "stop":
@@ -468,10 +467,16 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       }
       const template = SLASH_PROMPTS[cmd];
       if (template) {
+        // The command follows the mode picked below the input, like any prompt: Agent mode edits
+        // the files itself, Chat mode answers with patches to apply.
         const context = contextFor(mode === "none" ? "active" : mode);
-        return this.send(rest.trim() ? `${template}\n\n${rest.trim()}` : template, context, images, text);
+        const note = EDIT_COMMANDS.has(cmd) ? ` ${engine === "agent" ? AGENT_EDIT_NOTE : CHAT_EDIT_NOTE}` : "";
+        const prompt = `${template}${note}${rest.trim() ? `\n\n${rest.trim()}` : ""}`;
+        if (engine === "agent") return this.runAgent(prompt, context, undefined, text);
+        return this.send(prompt, context, images, text);
       }
     }
+    if (engine === "agent") return this.runAgent(text, contextFor(mode));
     await this.send(text, contextFor(mode), images);
   }
 
