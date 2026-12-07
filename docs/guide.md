@@ -85,7 +85,9 @@ shows what context will be sent:
 | Visible editors | every visible editor |
 
 **Slash commands** (type `/`): `/explain`, `/fix`, `/doc`, `/tests`, `/review` (with the current
-context), `/commit` (commit message), `/new` (new conversation), `/compact` (as in the TUI: the
+context; they run in the mode picked below the input, like any prompt and the buttons of a new chat:
+in Chat mode `/fix` and `/doc` answer with patches to *Apply*, in Agent mode the agent edits the
+files itself, asking before it writes), `/commit` (commit message), `/new` (new conversation), `/compact` (as in the TUI: the
 server compresses the context of this conversation's session, the active pipeline's or else the
 current mode's, and consolidates long-term memory; needs ai v3.31), and the **pipeline shortcuts** of
 the server, as in the `ai agent` TUI: `/plan` (talk an idea through into a plan) and `/knowledge`
