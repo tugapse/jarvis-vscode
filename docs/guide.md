@@ -195,7 +195,7 @@ Click it to open the chat. It is checked every `jarvis.healthIntervalSeconds`.
 | Replies say "Answered without the chat agent (…)" | Read the reason: usually not paired, or the server is on another machine. Point `jarvis.serverUrl` at a local relay and pair. |
 | "N agent runs are already in progress" | All `SERVER_AGENT_MAX_RUNS` runs are busy (web UI, other windows). Wait, stop one, or raise the setting on the server. |
 | Agent edits the wrong machine's files | `jarvis.serverUrl` points at the Brain; use a relay on this machine. |
-| The model is swapped or reloaded | Leave `jarvis.model` empty to use the loaded model; a different model while agent runs go is refused. |
+| The model is swapped or reloaded | Leave `jarvis.model` empty to use the loaded model, or pick one of the models the server keeps loaded (ai API level 12 keeps several, `SERVER_MAX_LOADED_MODELS`); a model that would unload one agent runs are using is refused. |
 | Slow answers | Agent runs and the chat share one model and take turns on it; a knowledge build on the GPU machine also slows it. |
 
 ## 9. Develop

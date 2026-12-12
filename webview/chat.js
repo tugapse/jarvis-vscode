@@ -670,7 +670,7 @@ function handle(/** @type {any} */ msg) {
       reload.textContent = "⟳ Reload list";
       modelSel.appendChild(reload);
       modelSel.value = modelValue = msg.selected || "";
-      modelSel.parentElement.title = msg.error ? `Model — ${msg.error}` : `Model on the Brain Server${msg.loaded ? ` (loaded: ${msg.loaded})` : ""}`;
+      modelSel.parentElement.title = msg.error ? `Model — ${msg.error}` : `Model on the Brain Server${(msg.loadedModels || []).length ? ` (loaded: ${msg.loadedModels.join(", ")})` : msg.loaded ? ` (loaded: ${msg.loaded})` : ""}`;
       visionModel = !!msg.selectedVision;
       break;
     }

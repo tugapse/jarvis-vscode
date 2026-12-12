@@ -1,6 +1,6 @@
 import * as crypto from "crypto";
 import * as vscode from "vscode";
-import { JarvisClient } from "./api/client";
+import { JarvisClient, loadedModelsText } from "./api/client";
 import { AuthStore } from "./auth";
 import { ChatViewProvider } from "./chat/ChatViewProvider";
 import { generateCommitMessage, pickRepository } from "./commit";
@@ -36,7 +36,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const client = getClient();
     try {
       const health = await client.brainHealth();
-      const model = health.loaded ? health.model : "no model loaded";
+      const model = loadedModelsText(health);
       const pairedLine = client.paired ? "\nThis device is paired (agents enabled)" : "\nNot paired: chat only (Jarvis: Pair Device for agents)";
       let usage = "";
       let usageLine = "";
@@ -50,7 +50,7 @@ export function activate(context: vscode.ExtensionContext): void {
         /* stats are optional */
       }
       status.text = `$(hubot) Jarvis$(pass-filled)${client.paired ? "$(key)" : ""}${usage}`;
-      status.tooltip = `Jarvis server online at ${url}\nModel: ${model}${health.relay ? `\nRelay → ${health.relay}` : ""}${usageLine}${pairedLine}`;
+      status.tooltip = `Jarvis server online at ${url}\nModels: ${model}${health.relay ? `\nRelay → ${health.relay}` : ""}${usageLine}${pairedLine}`;
       status.backgroundColor = undefined;
       chat.setStatus(true, health.loaded ? health.model : undefined);
       if (notify) void vscode.window.showInformationMessage(`Jarvis: online at ${url} (${model}).`);
