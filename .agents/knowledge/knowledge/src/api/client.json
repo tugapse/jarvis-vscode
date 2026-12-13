@@ -1,0 +1,133 @@
+{
+  "component": {
+    "name": "client",
+    "source_path": "/src/api/client.ts",
+    "doc_path": "/src/api/client.json",
+    "type": "script"
+  },
+  "vector_memory": {
+    "semantic_summary": "This component implements the JarvisClient, a comprehensive TypeScript interface for interacting with the Jarvis Brain Server via HTTP. It abstracts network communication, handling authentication, session management, and executing AI tasks like chat completion and agent runs. It serves as the primary service layer, encapsulating various data structures for robust interaction with the remote AI backend."
+  },
+  "graph_nodes": [
+    {
+      "id": "/src/api/client.ts#Health",
+      "label": "Interface",
+      "name": "Health",
+      "signature": "interface Health { status: string; model: string; loaded: boolean; available: string[]; relay: string | null; api_level?: number; }"
+    },
+    {
+      "id": "/src/api/client.ts#ModelConfig",
+      "label": "Interface",
+      "name": "ModelConfig",
+      "signature": "interface ModelConfig { key: string; model_name?: string; model_type?: string; loadable: boolean; vision?: boolean; n_ctx?: number; }"
+    },
+    {
+      "id": "/src/api/client.ts#ChatMessage",
+      "label": "Interface",
+      "name": "ChatMessage",
+      "signature": "interface ChatMessage { role: \"system\" | \"user\" | \"assistant\"; content: string; images?: string[]; }"
+    },
+    {
+      "id": "/src/api/client.ts#PromptInfo",
+      "label": "Interface",
+      "name": "PromptInfo",
+      "signature": "interface PromptInfo { name: string; path: string; }"
+    },
+    {
+      "id": "/src/api/client.ts#Stats",
+      "label": "Interface",
+      "name": "Stats",
+      "signature": "interface Stats { active: boolean; model: string; prompt_tokens: number; output_tokens: number; total_tokens: number; window: number; usage_percent: number; }"
+    },
+    {
+      "id": "/src/api/client.ts#SessionRef",
+      "label": "Interface",
+      "name": "SessionRef",
+      "signature": "interface SessionRef { folder: string; id: string; title?: string; }"
+    },
+    {
+      "id": "/src/api/client.ts#SessionInfo",
+      "label": "Interface",
+      "name": "SessionInfo",
+      "signature": "interface SessionInfo { session_id: string; session_folder: string | null; session_title: string | null; last_updated: string | null; filename: string; }"
+    },
+    {
+      "id": "/src/api/client.ts#SessionContent",
+      "label": "Interface",
+      "name": "SessionContent",
+      "signature": "interface SessionContent { session_id?: string; session_title?: string; session_folder?: string; last_updated?: string; model?: string; system_prompt?: string | null; messages: Array<{ role: string; content: string; images?: string[] }>; }"
+    },
+    {
+      "id": "/src/api/client.ts#ChatOptions",
+      "label": "Interface",
+      "name": "ChatOptions",
+      "signature": "interface ChatOptions { model?: string; session?: SessionRef; systemPrompt?: string; signal?: AbortSignal; onToken: (text: string) => void; }"
+    },
+    {
+      "id": "/src/api/client.ts#JarvisApiError",
+      "label": "Class",
+      "name": "JarvisApiError",
+      "signature": "constructor(message: string, readonly status?: number)"
+    },
+    {
+      "id": "/src/api/client.ts#PairedDevice",
+      "label": "Interface",
+      "name": "PairedDevice",
+      "signature": "interface PairedDevice { device_id: string; name: string; expires_at: number; token?: string; }"
+    },
+    {
+      "id": "/src/api/client.ts#Pipeline",
+      "label": "Interface",
+      "name": "Pipeline",
+      "signature": "interface Pipeline { name: string; title?: string; description?: string; command?: string | null; }"
+    },
+    {
+      "id": "/src/api/client.ts#AgentRunRequest",
+      "label": "Interface",
+      "name": "AgentRunRequest",
+      "signature": "interface AgentRunRequest { prompt: string; pipeline?: string; model?: string; session_id?: string; cwd?: string; on_busy?: \"wait\" | \"fail\" | \"force\"; system_prompt?: string; action?: \"run\" | \"compact\"; }"
+    },
+    {
+      "id": "/src/api/client.ts#AgentEvent",
+      "label": "Interface",
+      "name": "AgentEvent",
+      "signature": "interface AgentEvent { type: string; seq?: number; agent?: string | null; text?: string; data?: Record<string, unknown>; run_id?: string; session_id?: string; request_id?: string; tool?: string; params?: unknown; preview?: string[]; needs_totp?: boolean; reason?: string; message?: string; }"
+    },
+    {
+      "id": "/src/api/client.ts#JarvisClient",
+      "label": "Class",
+      "name": "JarvisClient",
+      "signature": "constructor(baseUrl: string, clientId?: string, token?: string)"
+    },
+    {
+      "id": "/src/api/client.ts#sseData",
+      "label": "Function",
+      "name": "sseData",
+      "signature": "async function* sseData(stream: ReadableStream<Uint8Array>): AsyncGenerator<string>"
+    },
+    {
+      "id": "/src/api/client.ts#errorDetail",
+      "label": "Function",
+      "name": "errorDetail",
+      "signature": "async function errorDetail(res: Response): Promise<string>"
+    }
+  ],
+  "graph_edges": [
+    {
+      "source": "/src/api/client.ts",
+      "target": "/src/api/client.json",
+      "relation": "imports"
+    }
+  ],
+  "metadata": {
+    "environment_variables": [],
+    "external_dependencies": [
+      "fetch",
+      "AbortSignal",
+      "Headers",
+      "ReadableStream",
+      "TextDecoder"
+    ],
+    "has_side_effects": true
+  }
+}

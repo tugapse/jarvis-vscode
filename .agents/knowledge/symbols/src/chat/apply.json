@@ -1,0 +1,141 @@
+{
+  "source_path": "/src/chat/apply.ts",
+  "symbols": [
+    {
+      "id": "/src/chat/apply.ts#CodeApplier",
+      "label": "Class",
+      "name": "CodeApplier",
+      "parent": "",
+      "signature": "export class CodeApplier {",
+      "description": "Service that manages the application of code blocks received from chat replies. It determines whether to apply the code as a patch (diff) or insert it directly, orchestrating the process using edit proposals and target resolution.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/apply.ts#CodeApplier.apply",
+      "label": "Method",
+      "name": "CodeApplier.apply",
+      "parent": "CodeApplier",
+      "signature": "async apply(msgId: number, block: number, info: string, code: string): Promise<boolean>",
+      "description": "Applies a single code block, prioritizing patch application if the code is detected as a patch. If not a patch, it resolves the target file and proposes the change via EditProposals. It returns true if the user accepted the change.",
+      "params": {
+        "msgId": "The ID of the message containing the code block",
+        "block": "The block number of the code within the message",
+        "info": "Information string containing fence details",
+        "code": "The actual code content to be applied"
+      },
+      "returns": "A promise resolving to true if the change was accepted, false otherwise.",
+      "raises": [],
+      "side_effects": "Calls this.post to report application status or errors.",
+      "calls": [
+        "CodeApplier.applyPatch",
+        "CodeApplier.resolveTarget",
+        "EditProposals.propose"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/apply.ts#CodeApplier.applyAll",
+      "label": "Method",
+      "name": "CodeApplier.applyAll",
+      "parent": "CodeApplier",
+      "signature": "async applyAll(msgId: number, blocks: { block: number; info: string; code: string }[]): Promise<void>",
+      "description": "Iteratively applies a list of code blocks sequentially. It reports progress for each application attempt, allowing multiple patches to stack up on the same file.",
+      "params": {
+        "msgId": "The ID of the message containing the code blocks",
+        "blocks": "An array of objects, each containing the block number, info string, and code for a code block"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Calls this.post to report progress and completion.",
+      "calls": [
+        "CodeApplier.apply"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/apply.ts#CodeApplier.insert",
+      "label": "Method",
+      "name": "CodeApplier.insert",
+      "parent": "CodeApplier",
+      "signature": "async insert(msgId: number, block: number, code: string): Promise<void>",
+      "description": "Inserts code directly into the active text editor at the current cursor position or selection. If no editor is active, it shows a warning message.",
+      "params": {
+        "msgId": "The ID of the message containing the code block",
+        "block": "The block number of the code within the message",
+        "code": "The code content to be inserted"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Mutates the active text editor by replacing selected text or inserting at cursor; calls this.post to report insertion status.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/apply.ts#CodeApplier.applyPatch",
+      "label": "Method",
+      "name": "CodeApplier.applyPatch",
+      "parent": "CodeApplier",
+      "signature": "private async applyPatch(msgId: number, block: number, info: string, code: string): Promise<boolean>",
+      "description": "Applies a text-based diff patch to a specified file. It first parses the fence info to determine the target URI, falling back to picking a target if no path is given. It then opens the document, applies the patch using applyPatchText, and proposes the resulting text change.",
+      "params": {
+        "msgId": "The ID of the message containing the code block",
+        "block": "The block number of the code within the message",
+        "info": "Information string containing fence details",
+        "code": "The patch code content"
+      },
+      "returns": "A promise resolving to true if the patch was successfully applied and proposed, false otherwise.",
+      "raises": [],
+      "side_effects": "Reads the file content from the workspace; calls this.post to report success or errors; proposes a text change via EditProposals.proposeText.",
+      "calls": [
+        "parseFenceInfo",
+        "resolvePath",
+        "applyPatchText",
+        "this.proposals.proposeText"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/apply.ts#CodeApplier.resolveTarget",
+      "label": "Method",
+      "name": "CodeApplier.resolveTarget",
+      "parent": "CodeApplier",
+      "signature": "private async resolveTarget(msgId: number, info: string, code: string): Promise<{ target: EditTarget; isNew: boolean } | undefined>",
+      "description": "Determines the appropriate file and range for applying code based on the provided fence information. If a path is specified, it resolves it; otherwise, it checks if the context provides a single target or prompts the user via pickTarget.",
+      "params": {
+        "msgId": "The ID of the message containing the code block",
+        "info": "Information string containing fence details",
+        "code": "The code content"
+      },
+      "returns": "A promise resolving to an object containing the target EditTarget and whether the file is new, or undefined if resolution fails.",
+      "raises": [],
+      "side_effects": "Calls vscode.window.showErrorMessage if a path cannot be found in the workspace.",
+      "calls": [
+        "parseFenceInfo",
+        "resolvePath",
+        "CodeApplier.pickTarget"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/apply.ts#CodeApplier.pickTarget",
+      "label": "Method",
+      "name": "CodeApplier.pickTarget",
+      "parent": "CodeApplier",
+      "signature": "private async pickTarget(turn: EditTarget[]): Promise<{ target: EditTarget; isNew: boolean } | undefined>",
+      "description": "Prompts the user to select a target file or range when the code block does not specify a path. It constructs a list of potential targets from the context and adds options for the active editor's selection or whole file.",
+      "params": {
+        "turn": "An array of EditTarget objects provided by the context"
+      },
+      "returns": "A promise resolving to an object containing the selected target and its new status, or undefined if no selection is made.",
+      "raises": [],
+      "side_effects": "Calls vscode.window.showQuickPick to present choices; calls vscode.window.showWarningMessage if no files are available.",
+      "calls": [],
+      "docstring_drift": ""
+    }
+  ]
+}

@@ -1,0 +1,170 @@
+{
+  "source_path": "/src/chat/agent.ts",
+  "symbols": [
+    {
+      "id": "/src/chat/agent.ts#AgentTurnResult",
+      "label": "Type",
+      "name": "AgentTurnResult",
+      "parent": "",
+      "signature": "export interface AgentTurnResult { text: string; steps: AgentStep[]; sessionId?: string; reason?: string; stats: { ms: number; tokens: number }; context?: ContextInfo; }",
+      "description": "Defines the final output structure of an agent run, containing text, steps, session ID, reason, and performance statistics.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/agent.ts#STEP_TYPES",
+      "label": "Constant",
+      "name": "STEP_TYPES",
+      "parent": "",
+      "signature": "const STEP_TYPES = new Set([\"tool_result\", \"info\", \"error\", \"header\"]);",
+      "description": "A set containing event types that are considered valid for generating a step in the agent's narrative.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/agent.ts#FAILED",
+      "label": "Constant",
+      "name": "FAILED",
+      "parent": "",
+      "signature": "const FAILED = new Set([\"ERROR\", \"FAILED\", \"DENIED\", \"UNAUTHORIZED\", \"NEEDS_APPROVAL\"]);",
+      "description": "A set containing status strings that indicate a step execution has failed or requires user intervention.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/agent.ts#PHASE",
+      "label": "Constant",
+      "name": "PHASE",
+      "parent": "",
+      "signature": "const PHASE: Record<string, (e: AgentEvent, task: string) => string> = { ... }",
+      "description": "A map that dictates how to generate descriptive status messages based on the incoming agent event type and the current task narration.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/agent.ts#who",
+      "label": "Function",
+      "name": "who",
+      "parent": "",
+      "signature": "function who(e: AgentEvent): string",
+      "description": "Returns a prefix string indicating the agent's identity if the event contains an agent identifier, otherwise returns an empty string.",
+      "params": {
+        "e": "The AgentEvent containing agent information"
+      },
+      "returns": "A string prefix (e.g., \"agent: \") or an empty string",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/agent.ts#toolText",
+      "label": "Function",
+      "name": "toolText",
+      "parent": "",
+      "signature": "function toolText(e: AgentEvent): string",
+      "description": "Constructs a short, readable string describing the tool being called and its primary argument. It handles various data structures for parameters and truncates the output if it exceeds 60 characters.",
+      "params": {
+        "e": "The AgentEvent containing tool execution data"
+      },
+      "returns": "A string describing the tool and its arguments, or an empty string if no tool is present",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/agent.ts#resultStatus",
+      "label": "Function",
+      "name": "resultStatus",
+      "parent": "",
+      "signature": "function resultStatus(e: AgentEvent): string",
+      "description": "Extracts the status from the tool result data within an AgentEvent, converting it to an uppercase string.",
+      "params": {
+        "e": "The AgentEvent containing tool result data"
+      },
+      "returns": "The uppercase status string from the event data, or an empty string",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/agent.ts#firstLine",
+      "label": "Function",
+      "name": "firstLine",
+      "parent": "",
+      "signature": "function firstLine(text?: string): string",
+      "description": "Extracts the first non-empty, trimmed line from a given string, truncating it to 100 characters if necessary.",
+      "params": {
+        "text": "The input string to process"
+      },
+      "returns": "The first line of the text, or an empty string if the input is null or empty",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/agent.ts#runAgentTurn",
+      "label": "Function",
+      "name": "runAgentTurn",
+      "parent": "",
+      "signature": "export async function runAgentTurn(client: JarvisClient, req: AgentRunRequest, post: Post, msgId: number, signal: AbortSignal, onRunId: (runId: string) => void): Promise<AgentTurnResult>",
+      "description": "Executes a single, complete interaction cycle with an AI agent by streaming events from the client. It processes events to build the final result, handling text updates, step logging, and permission requests, and returns the final AgentTurnResult.",
+      "params": {
+        "client": "The JarvisClient instance used to stream agent events",
+        "req": "The AgentRunRequest containing the request details",
+        "post": "A callback function used to push updates to the client interface",
+        "msgId": "The message ID associated with the current chat interaction",
+        "signal": "The AbortSignal used to cancel the operation",
+        "onRunId": "A callback function invoked when the agent run ID is determined"
+      },
+      "returns": "A Promise resolving to the AgentTurnResult containing the full interaction summary",
+      "raises": [],
+      "side_effects": "Interacts with the external system via the JarvisClient stream and calls the provided post function to mutate external state/UI representation.",
+      "calls": [
+        "client.agentRun",
+        "post"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/chat/agent.ts#stepLabel",
+      "label": "Function",
+      "name": "stepLabel",
+      "parent": "",
+      "signature": "function stepLabel(e: AgentEvent): string",
+      "description": "Generates a descriptive label for an agent step based on the event type. It formats tool results with their status, errors with an error marker, and headers with a separator.",
+      "params": {
+        "e": "The AgentEvent to label"
+      },
+      "returns": "A formatted string describing the step, or an empty string",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "who",
+        "resultStatus",
+        "toolText",
+        "firstLine"
+      ],
+      "docstring_drift": ""
+    }
+  ]
+}

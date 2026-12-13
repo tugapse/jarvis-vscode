@@ -1,0 +1,87 @@
+{
+  "component": {
+    "name": "context.ts",
+    "source_path": "/src/context.ts",
+    "doc_path": "/src/context.json",
+    "type": "module"
+  },
+  "vector_memory": {
+    "semantic_summary": "This module serves as a core utility service for gathering and structuring contextual information from the VS Code editor environment. It abstracts the complexity of determining which code snippets or entire files should be passed to an external processing system. It provides functions to retrieve context based on defined modes (active, visible), ensuring context payloads adhere to character budget limits. It relies heavily on VS Code APIs to inspect editor state, selections, and document content."
+  },
+  "graph_nodes": [
+    {
+      "id": "/src/context.ts#ContextMode",
+      "label": "Type",
+      "name": "ContextMode",
+      "signature": "\"none\" | \"active\" | \"visible\""
+    },
+    {
+      "id": "/src/context.ts#EditorContext",
+      "label": "Interface",
+      "name": "EditorContext",
+      "signature": "interface EditorContext { label: string; text: string; targets: EditTarget[]; }"
+    },
+    {
+      "id": "/src/context.ts#selectionContext",
+      "label": "Function",
+      "name": "selectionContext",
+      "signature": "selectionContext(editor?: vscode.TextEditor): EditorContext | null"
+    },
+    {
+      "id": "/src/context.ts#activeEditorContext",
+      "label": "Function",
+      "name": "activeEditorContext",
+      "signature": "activeEditorContext(): EditorContext | null"
+    },
+    {
+      "id": "/src/context.ts#visibleEditorsContext",
+      "label": "Function",
+      "name": "visibleEditorsContext",
+      "signature": "visibleEditorsContext(): EditorContext | null"
+    },
+    {
+      "id": "/src/context.ts#contextFor",
+      "label": "Function",
+      "name": "contextFor",
+      "signature": "contextFor(mode: ContextMode): EditorContext | null"
+    },
+    {
+      "id": "/src/context.ts#fileContext",
+      "label": "Function",
+      "name": "fileContext",
+      "signature": "fileContext(doc: vscode.TextDocument, maxChars: number): EditorContext"
+    },
+    {
+      "id": "/src/context.ts#relPath",
+      "label": "Function",
+      "name": "relPath",
+      "signature": "relPath(uri: vscode.Uri): string"
+    },
+    {
+      "id": "/src/context.ts#fence",
+      "label": "Function",
+      "name": "fence",
+      "signature": "fence(title: string, language: string, code: string, note: string): string"
+    },
+    {
+      "id": "/src/context.ts#contextLabels",
+      "label": "Function",
+      "name": "contextLabels",
+      "signature": "contextLabels(): { active: string | null; visible: string | null }"
+    }
+  ],
+  "graph_edges": [
+    {
+      "source": "/src/context.ts",
+      "target": "/src/edits.md",
+      "relation": "imports"
+    }
+  ],
+  "metadata": {
+    "environment_variables": [],
+    "external_dependencies": [
+      "vscode"
+    ],
+    "has_side_effects": true
+  }
+}

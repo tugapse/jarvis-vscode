@@ -1,6 +1,6 @@
 import * as os from "os";
 import * as vscode from "vscode";
-import { ChatMessage, JarvisApiError, JarvisClient, SessionInfo, SessionRef } from "../api/client";
+import { ChatMessage, Health, JarvisApiError, JarvisClient, SessionInfo, SessionRef, loadedModels } from "../api/client";
 import { generateCommitMessage } from "../commit";
 import { ContextMode, EditorContext, contextFor, contextLabels } from "../context";
 import { EditProposals, EditTarget } from "../edits";
@@ -77,6 +77,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   // Server info.
   private loadedModel: string | null = null;
+  /** Every model the Brain has loaded (several from API level 12); a pick among them starts warm. */
+  private loadedModelList: string[] = [];
   private runId?: string;
   /** The next request makes the Brain load a model (none loaded, or a different one picked). */
   private coldStart = false;
@@ -371,13 +373,19 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     return this.visionModels.has(model || this.loadedModel || "");
   }
 
+  /** The Brain's most recently used model and every model it keeps loaded. */
+  private rememberLoaded(health: Health): void {
+    this.loadedModelList = loadedModels(health);
+    this.loadedModel = this.loadedModelList[0] ?? null;
+  }
+
   private async loadModels(): Promise<void> {
     const selected = this.config("model", "");
     try {
       const client = this.getClient();
       // Only the agent models: chat and agent replies all go through agent runs.
       const [models, health] = await Promise.all([client.modelConfigs(AGENT_MODELS_FOLDER), client.brainHealth()]);
-      this.loadedModel = health.loaded ? health.model : null;
+      this.rememberLoaded(health);
       const loadable = models.filter((m) => m.loadable);
       this.visionModels = new Set(loadable.filter((m) => m.vision).map((m) => m.key));
       this.post({
@@ -387,6 +395,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         selected,
         selectedVision: this.hasVision(selected),
         loaded: this.loadedModel,
+        loadedModels: this.loadedModelList,
       });
     } catch (err) {
       this.post({ type: "models", models: [], selected, loaded: null, error: (err as Error).message });
@@ -419,12 +428,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     // Asked on every turn: the Brain may unload its model when idle (health then says "JARVIS",
     // loaded=false). Never send that name: without a model the Brain loads its default config.
     try {
-      const health = await this.getClient().brainHealth();
-      this.loadedModel = health.loaded ? health.model : null;
+      this.rememberLoaded(await this.getClient().brainHealth());
     } catch {
       /* offline: keep the last known model; the request will report the error */
     }
-    this.coldStart = !this.loadedModel || (!!picked && picked !== this.loadedModel);
+    this.coldStart = !this.loadedModel || (!!picked && !this.loadedModelList.includes(picked));
     return picked || this.loadedModel || undefined;
   }
 

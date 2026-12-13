@@ -1,0 +1,278 @@
+{
+  "source_path": "/src/history.ts",
+  "symbols": [
+    {
+      "id": "/src/history.ts#Step",
+      "label": "Interface",
+      "name": "Step",
+      "parent": "",
+      "signature": "export interface Step { ok: boolean; label: string; }",
+      "description": "Defines a single step within an assistant's reply, including success status and a descriptive label.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#AssistantItem",
+      "label": "Interface",
+      "name": "AssistantItem",
+      "parent": "",
+      "signature": "export interface AssistantItem { role: \"assistant\"; text: string; model?: string; id?: number; stats?: { ms: number; tokens: number }; steps?: Step[]; agent?: boolean; }",
+      "description": "Represents a reply from the assistant, containing text, model information, and optional step details or agent run flags.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#TranscriptItem",
+      "label": "Type",
+      "name": "TranscriptItem",
+      "parent": "",
+      "signature": "export type TranscriptItem = { role: \"user\"; text: string; contextLabel?: string } | AssistantItem;",
+      "description": "A union type representing either a user message or an AssistantItem, forming the core unit of the conversation transcript.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#LegacyItem",
+      "label": "Type",
+      "name": "LegacyItem",
+      "parent": "",
+      "signature": "type LegacyItem = TranscriptItem | { role: \"tools\"; items: Step[] };",
+      "description": "A union type accommodating older transcript formats, which may include separate \"tools\" items.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#normalizeTranscript",
+      "label": "Function",
+      "name": "normalizeTranscript",
+      "parent": "",
+      "signature": "export function normalizeTranscript(items: LegacyItem[]): TranscriptItem[]",
+      "description": "Converts an array of LegacyItem (older format) into a standardized array of TranscriptItem by iterating through items, aggregating tool results, and concatenating text across multiple items.",
+      "params": {
+        "items": "Array of legacy transcript items"
+      },
+      "returns": "A standardized array of TranscriptItem",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#Conversation",
+      "label": "Interface",
+      "name": "Conversation",
+      "parent": "",
+      "signature": "export interface Conversation { id: string; title: string; updated: number; history: ChatMessage[]; transcript: TranscriptItem[]; agentSession?: string; chatSession?: string; pipeline?: string; pipelineSession?: string; context?: ContextInfo; }",
+      "description": "Defines the complete structure of a saved conversation, including history, transcript, and session identifiers.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#ContextInfo",
+      "label": "Interface",
+      "name": "ContextInfo",
+      "parent": "",
+      "signature": "export interface ContextInfo { percent: number; step?: string; tokens?: number; window?: number; source: \"agent\" | \"chat\"; }",
+      "description": "Describes the current context usage, such as token counts or agent pressure, displayed in the UI.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#ConversationStore",
+      "label": "Class",
+      "name": "ConversationStore",
+      "parent": "",
+      "signature": "export class ConversationStore { constructor(private readonly state: vscode.Memento) {}}",
+      "description": "Manages the persistence layer for conversations, reading and writing to the VS Code workspace state.",
+      "params": {
+        "state": "The VS Code Memento object used for state persistence"
+      },
+      "returns": "",
+      "raises": [],
+      "side_effects": "Reads and writes conversation data to the VS Code workspace state via vscode.Memento.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#ConversationStore.list",
+      "label": "Method",
+      "name": "ConversationStore.list",
+      "parent": "ConversationStore",
+      "signature": "list(): Conversation[]",
+      "description": "Retrieves all saved conversations from the workspace state, returning them sorted by the most recently updated.",
+      "params": {},
+      "returns": "An array of Conversation objects",
+      "raises": [],
+      "side_effects": "Reads the conversation list from the VS Code workspace state.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#ConversationStore.get",
+      "label": "Method",
+      "name": "ConversationStore.get",
+      "parent": "ConversationStore",
+      "signature": "get(id: string): Conversation | undefined",
+      "description": "Retrieves a specific conversation by its ID; it ensures the transcript is normalized upon retrieval by calling normalizeTranscript.",
+      "params": {
+        "id": "The unique identifier of the conversation to retrieve"
+      },
+      "returns": "The matching Conversation object, or undefined if no conversation with that ID is found",
+      "raises": [],
+      "side_effects": "Reads the conversation list from the VS Code workspace state.",
+      "calls": [
+        "normalizeTranscript"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#ConversationStore.save",
+      "label": "Method",
+      "name": "ConversationStore.save",
+      "parent": "ConversationStore",
+      "signature": "async save(conv: Conversation): Promise<void>",
+      "description": "Persists a Conversation object to the workspace state, ensuring the transcript is not empty before saving and respecting a maximum limit of 40 conversations.",
+      "params": {
+        "conv": "The Conversation object to be persisted"
+      },
+      "returns": "A Promise that resolves when the save operation is complete",
+      "raises": [],
+      "side_effects": "Writes the updated conversation list to the VS Code workspace state.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#ConversationStore.remove",
+      "label": "Method",
+      "name": "ConversationStore.remove",
+      "parent": "ConversationStore",
+      "signature": "async remove(id: string): Promise<void>",
+      "description": "Deletes a conversation from the workspace state based on its provided ID.",
+      "params": {
+        "id": "The ID of the conversation to remove"
+      },
+      "returns": "A Promise that resolves when the removal is complete",
+      "raises": [],
+      "side_effects": "Writes the updated conversation list to the VS Code workspace state.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#ConversationStore.clear",
+      "label": "Method",
+      "name": "ConversationStore.clear",
+      "parent": "ConversationStore",
+      "signature": "async clear(): Promise<void>",
+      "description": "Empties all saved conversations from the workspace state by overwriting the stored list with an empty array.",
+      "params": {},
+      "returns": "A Promise that resolves when the clearing is complete",
+      "raises": [],
+      "side_effects": "Writes an empty array to the VS Code workspace state.",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#newConversationId",
+      "label": "Function",
+      "name": "newConversationId",
+      "parent": "",
+      "signature": "export function newConversationId(): string",
+      "description": "Generates a unique identifier string for a new conversation using a timestamp and a random sequence.",
+      "params": {},
+      "returns": "A unique conversation ID string",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#titleFrom",
+      "label": "Function",
+      "name": "titleFrom",
+      "parent": "",
+      "signature": "export function titleFrom(text: string): string",
+      "description": "Generates a concise title string from a given block of text by trimming whitespace and truncating it to 57 characters followed by '…' if it exceeds 60 characters.",
+      "params": {
+        "text": "The input text from which to generate the title"
+      },
+      "returns": "A truncated or full title string",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#SESSION_FOLDER",
+      "label": "Constant",
+      "name": "SESSION_FOLDER",
+      "parent": "",
+      "signature": "export const SESSION_FOLDER = \"vscode\";",
+      "description": "A constant string defining the folder name where the extension keeps its sessions on the Jarvis server.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#TASKS_SESSION",
+      "label": "Constant",
+      "name": "TASKS_SESSION",
+      "parent": "",
+      "signature": "export const TASKS_SESSION = { folder: \"vscode/tasks\", id: \"commit\", title: \"VS Code · commit messages\" };",
+      "description": "A constant object defining configuration details for a specific task session.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/history.ts#conversationFromSession",
+      "label": "Function",
+      "name": "conversationFromSession",
+      "parent": "",
+      "signature": "export function conversationFromSession(id: string, content: SessionContent, reminder: string): Conversation",
+      "description": "Reconstructs a Conversation object from raw server session content, translating messages into history and transcript formats. It handles user messages by stripping reminders and extracting file paths from content.",
+      "params": {
+        "id": "The ID of the conversation",
+        "content": "The raw server session content",
+        "reminder": "The reminder string used in the session"
+      },
+      "returns": "A fully constructed Conversation object",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "titleFrom",
+        "normalizeTranscript"
+      ],
+      "docstring_drift": ""
+    }
+  ]
+}

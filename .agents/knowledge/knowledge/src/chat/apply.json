@@ -1,0 +1,69 @@
+{
+  "component": {
+    "name": "CodeApplier",
+    "source_path": "/src/chat/apply.ts",
+    "doc_path": "/src/chat/apply.json",
+    "type": "class"
+  },
+  "vector_memory": {
+    "semantic_summary": "The CodeApplier class serves as a service layer responsible for mediating AI-suggested code edits into the VS Code workspace. It manages two primary application modes: applying text-based patches (diffs) to existing files or inserting code directly at the cursor/selection. It orchestrates this process by resolving target files using context and proposing changes via EditProposals, handling both success and failure reporting via a callback mechanism."
+  },
+  "graph_nodes": [
+    {
+      "id": "/src/chat/apply.ts#CodeApplier",
+      "label": "Class",
+      "name": "CodeApplier",
+      "signature": "constructor(proposals: EditProposals, post: Post, targetsOf: (msgId: number) => EditTarget[])"
+    },
+    {
+      "id": "/src/chat/apply.ts#apply",
+      "label": "Method",
+      "name": "apply",
+      "signature": "async apply(msgId: number, block: number, info: string, code: string): Promise<boolean>"
+    },
+    {
+      "id": "/src/chat/apply.ts#applyAll",
+      "label": "Method",
+      "name": "applyAll",
+      "signature": "async applyAll(msgId: number, blocks: { block: number; info: string; code: string }[]): Promise<void>"
+    },
+    {
+      "id": "/src/chat/apply.ts#insert",
+      "label": "Method",
+      "name": "insert",
+      "signature": "async insert(msgId: number, block: number, code: string): Promise<void>"
+    },
+    {
+      "id": "/src/chat/apply.ts#applyPatch",
+      "label": "Method",
+      "name": "applyPatch",
+      "signature": "private async applyPatch(msgId: number, block: number, info: string, code: string): Promise<boolean>"
+    },
+    {
+      "id": "/src/chat/apply.ts#resolveTarget",
+      "label": "Method",
+      "name": "resolveTarget",
+      "signature": "private async resolveTarget(msgId: number, info: string, code: string): Promise<{ target: EditTarget; isNew: boolean } | undefined>"
+    },
+    {
+      "id": "/src/chat/apply.ts#pickTarget",
+      "label": "Method",
+      "name": "pickTarget",
+      "signature": "private async pickTarget(turn: EditTarget[]): Promise<{ target: EditTarget; isNew: boolean } | undefined>"
+    }
+  ],
+  "graph_edges": [
+    {
+      "source": "/src/chat/apply.ts",
+      "target": "/src/chat/apply.json",
+      "relation": "imports"
+    }
+  ],
+  "metadata": {
+    "environment_variables": [],
+    "external_dependencies": [
+      "vscode"
+    ],
+    "has_side_effects": true
+  }
+}

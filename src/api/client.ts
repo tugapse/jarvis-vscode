@@ -8,6 +8,26 @@ export interface Health {
   available: string[];
   relay: string | null;
   api_level?: number;
+  /** Every loaded model, most recently used first (API level 12; older servers: `model` only). */
+  models?: string[];
+  /** How many models the server keeps loaded at once (0 = as many as fit; API level 12). */
+  max_loaded_models?: number;
+}
+
+/** The models a Brain Server has loaded, most recently used first (one at most before API level 12). */
+export function loadedModels(health: Health): string[] {
+  if (!health.loaded) return [];
+  if (Array.isArray(health.models)) return health.models.filter((m) => typeof m === "string" && m);
+  return health.model ? [health.model] : [];
+}
+
+/** "big, small (up to 2 at once)" for tooltips; "no model loaded" when none is. */
+export function loadedModelsText(health: Health): string {
+  const models = loadedModels(health);
+  if (!models.length) return "no model loaded";
+  const limit = health.max_loaded_models;
+  const suffix = typeof limit === "number" ? (limit > 0 ? ` (up to ${limit} at once)` : " (as many as fit)") : "";
+  return models.join(", ") + suffix;
 }
 
 export interface ModelConfig {

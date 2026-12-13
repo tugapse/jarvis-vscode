@@ -1,0 +1,105 @@
+{
+  "component": {
+    "name": "extension",
+    "source_path": "/src/extension.ts",
+    "doc_path": "/src/extension.json",
+    "type": "script"
+  },
+  "vector_memory": {
+    "semantic_summary": "This script serves as the primary entry point and lifecycle manager for the VS Code extension. It initializes core services like authentication, chat providers, and status bar indicators upon activation. It manages the connection state to the remote Jarvis server, handles configuration loading, and sets up periodic health checks to maintain operational status. It orchestrates interactions between internal modules to provide deep integration into the VS Code environment."
+  },
+  "graph_nodes": [
+    {
+      "id": "/src/extension.ts#activate",
+      "label": "Function",
+      "name": "activate",
+      "signature": "export function activate(context: vscode.ExtensionContext): void"
+    },
+    {
+      "id": "/src/extension.ts#deactivate",
+      "label": "Function",
+      "name": "deactivate",
+      "signature": "export function deactivate(): void"
+    },
+    {
+      "id": "/src/extension.ts#checkHealth",
+      "label": "Function",
+      "name": "checkHealth",
+      "signature": "const checkHealth = async (notify = false): Promise<void> => {}"
+    },
+    {
+      "id": "/src/extension.ts#schedule",
+      "label": "Function",
+      "name": "schedule",
+      "signature": "const schedule = () => {}"
+    },
+    {
+      "id": "/src/extension.ts#contextChanged",
+      "label": "Function",
+      "name": "contextChanged",
+      "signature": "const contextChanged = () => {}"
+    },
+    {
+      "id": "/src/extension.ts#requireSelection",
+      "label": "Function",
+      "name": "requireSelection",
+      "signature": "const requireSelection = () => {}"
+    },
+    {
+      "id": "/src/extension.ts#commitFromScm",
+      "label": "Function",
+      "name": "commitFromScm",
+      "signature": "const commitFromScm = async (arg?: { rootUri?: vscode.Uri }) => {}"
+    }
+  ],
+  "graph_edges": [
+    {
+      "source": "/src/extension.ts",
+      "target": "/src/auth.md",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/extension.ts",
+      "target": "/src/api/client.md",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/extension.ts",
+      "target": "/src/chat/ChatViewProvider.md",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/extension.ts",
+      "target": "/src/commit.ts",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/extension.ts",
+      "target": "/src/context.ts",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/extension.ts",
+      "target": "/src/edits.md",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/extension.ts",
+      "target": "/src/history.md",
+      "relation": "imports"
+    }
+  ],
+  "metadata": {
+    "environment_variables": [
+      "jarvis.serverUrl",
+      "jarvis.healthIntervalSeconds",
+      "jarvis.clientId"
+    ],
+    "external_dependencies": [
+      "crypto",
+      "vscode",
+      "NodeJS.Timeout"
+    ],
+    "has_side_effects": true
+  }
+}

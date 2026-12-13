@@ -1,0 +1,79 @@
+{
+  "component": {
+    "name": "commit",
+    "source_path": "/src/commit.ts",
+    "doc_path": "/src/commit.json",
+    "type": "script"
+  },
+  "vector_memory": {
+    "semantic_summary": "This component serves as a high-level service layer for generating Git commit messages by orchestrating interactions between the local Git state and an external AI client. It first identifies the active repository and calculates the necessary diff. It then loads a standardized commit template, combines it with the diff, and streams this context to the JarvisClient for AI generation. Finally, it cleans the raw AI output to ensure adherence to expected formatting."
+  },
+  "graph_nodes": [
+    {
+      "id": "/src/commit.ts#GitRepository",
+      "label": "Type",
+      "name": "GitRepository",
+      "signature": "interface GitRepository { rootUri: vscode.Uri; inputBox: { value: string }; diff(cached?: boolean): Promise<string>; }"
+    },
+    {
+      "id": "/src/commit.ts#GitApi",
+      "label": "Type",
+      "name": "GitApi",
+      "signature": "interface GitApi { repositories: GitRepository[]; }"
+    },
+    {
+      "id": "/src/commit.ts#CommitResult",
+      "label": "Type",
+      "name": "CommitResult",
+      "signature": "interface CommitResult { message: string; repo: GitRepository; staged: boolean; }"
+    },
+    {
+      "id": "/src/commit.ts#pickRepository",
+      "label": "Function",
+      "name": "pickRepository",
+      "signature": "export function pickRepository(arg?: { rootUri?: vscode.Uri }): GitRepository | undefined"
+    },
+    {
+      "id": "/src/commit.ts#commitTemplate",
+      "label": "Function",
+      "name": "commitTemplate",
+      "signature": "export function commitTemplate(extensionUri: vscode.Uri): { text: string; source: string }"
+    },
+    {
+      "id": "/src/commit.ts#generateCommitMessage",
+      "label": "Function",
+      "name": "generateCommitMessage",
+      "signature": "export async function generateCommitMessage(client: JarvisClient, extensionUri: vscode.Uri, opts: { repo?: GitRepository; model?: string; session?: SessionRef; signal?: AbortSignal; onToken?: (text: string) => void }): Promise<CommitResult>"
+    },
+    {
+      "id": "/src/commit.ts#cleanMessage",
+      "label": "Function",
+      "name": "cleanMessage",
+      "signature": "export function cleanMessage(text: string): string"
+    }
+  ],
+  "graph_edges": [
+    {
+      "source": "/src/commit.ts",
+      "target": "/src/api/client.ts",
+      "relation": "imports"
+    },
+    {
+      "source": "/src/commit.ts",
+      "target": "/src/api/client.ts",
+      "relation": "imports"
+    }
+  ],
+  "metadata": {
+    "environment_variables": [
+      "AI_ASSISTANT_DIRECTORY"
+    ],
+    "external_dependencies": [
+      "fs",
+      "os",
+      "path",
+      "vscode"
+    ],
+    "has_side_effects": true
+  }
+}

@@ -1,0 +1,269 @@
+{
+  "source_path": "/src/tools.ts",
+  "symbols": [
+    {
+      "id": "/src/tools.ts#ToolName",
+      "label": "Type",
+      "name": "ToolName",
+      "parent": "",
+      "signature": "export type ToolName = \"read_file\" | \"list_dir\" | \"smart_search\" | \"grep_file\";",
+      "description": "Defines the union type for all allowed names that a model can use when requesting an environment tool call.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#ToolCall",
+      "label": "Interface",
+      "name": "ToolCall",
+      "parent": "",
+      "signature": "export interface ToolCall { name: ToolName; arg: string; }",
+      "description": "Defines the structure for a single tool invocation requested by the model, containing the tool's name and its string argument.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#ToolResult",
+      "label": "Interface",
+      "name": "ToolResult",
+      "parent": "",
+      "signature": "export interface ToolResult { call: ToolCall; ok: boolean; label: string; text: string; }",
+      "description": "Defines the structure for the output returned after a tool call, including the original call details, success status, a short label, and the detailed text result.",
+      "params": {},
+      "returns": "",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#parseToolCalls",
+      "label": "Function",
+      "name": "parseToolCalls",
+      "parent": "",
+      "signature": "export function parseToolCalls(reply: string): ToolCall[]",
+      "description": "Parses a raw string reply received from the model to extract an array of structured ToolCall objects. It searches for content within ```tool blocks and maps recognized aliases to ToolName.",
+      "params": {
+        "reply": "The raw string reply from the model containing potential tool calls."
+      },
+      "returns": "An array of ToolCall objects extracted from the reply.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#runTools",
+      "label": "Function",
+      "name": "runTools",
+      "parent": "",
+      "signature": "export async function runTools(calls: ToolCall[]): Promise<ToolResult[]>",
+      "description": "Executes an array of ToolCall objects sequentially by dispatching them to the appropriate internal function (readFile, listDir, smartSearch, grepFile). It wraps each execution in a try/catch block to ensure subsequent calls are processed even if one fails.",
+      "params": {
+        "calls": "An array of ToolCall objects to be executed."
+      },
+      "returns": "A promise that resolves to an array of ToolResult objects.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [
+        "readFile",
+        "listDir",
+        "smartSearch",
+        "grepFile"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#toolResultsMessage",
+      "label": "Function",
+      "name": "toolResultsMessage",
+      "parent": "",
+      "signature": "export function toolResultsMessage(results: ToolResult[]): string",
+      "description": "Formats an array of ToolResult objects into a single, cohesive string message. This message is designed to be sent back to the model, summarizing the results and prompting it to continue its request.",
+      "params": {
+        "results": "An array of ToolResult objects containing the outcomes of the executed tools."
+      },
+      "returns": "A formatted string containing all tool results.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#root",
+      "label": "Function",
+      "name": "root",
+      "parent": "",
+      "signature": "function root(): vscode.Uri",
+      "description": "Determines and returns the URI of the primary workspace folder. It throws an error if no workspace folder is currently open.",
+      "params": {},
+      "returns": "The vscode.Uri of the workspace root.",
+      "raises": [
+        "Error when no workspace folder is open"
+      ],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#resolveInWorkspace",
+      "label": "Function",
+      "name": "resolveInWorkspace",
+      "parent": "",
+      "signature": "function resolveInWorkspace(p: string): { uri: vscode.Uri; rel: string }",
+      "description": "Resolves a given path string relative to the workspace root, strictly ensuring that the resulting path remains within the bounds of the open workspace. It throws an error if the resolved path attempts to escape the workspace directory.",
+      "params": {
+        "p": "The path string provided by the model."
+      },
+      "returns": "{ uri: vscode.Uri; rel: string }",
+      "raises": [
+        "Error if the path is outside the workspace, not allowed"
+      ],
+      "side_effects": "",
+      "calls": [
+        "root"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#readFile",
+      "label": "Function",
+      "name": "readFile",
+      "parent": "",
+      "signature": "async function readFile(call: ToolCall): Promise<ToolResult>",
+      "description": "Reads the content of a specified file within the workspace. It prioritizes reading from an open editor document if available; otherwise, it reads the file from disk. It truncates content exceeding MAX_FILE_CHARS and wraps the result in a ToolResult.",
+      "params": {
+        "call": "The ToolCall object specifying the file to read."
+      },
+      "returns": "A ToolResult object containing the file content.",
+      "raises": [
+        "Error if the path is a directory, use list_dir",
+        "Error if the file is binary"
+      ],
+      "side_effects": "Reads file system state and potentially reads open editor content.",
+      "calls": [
+        "resolveInWorkspace"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#listDir",
+      "label": "Function",
+      "name": "listDir",
+      "parent": "",
+      "signature": "async function listDir(call: ToolCall): Promise<ToolResult>",
+      "description": "Lists the contents of a specified directory within the workspace. It filters out directories listed in SKIP_DIRS and limits the output to MAX_DIR_ENTRIES, sorting entries to place files before directories.",
+      "params": {
+        "call": "The ToolCall object specifying the directory path."
+      },
+      "returns": "A ToolResult object containing the list of directory entries.",
+      "raises": [],
+      "side_effects": "Reads directory contents from the file system.",
+      "calls": [
+        "resolveInWorkspace"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#splitArg",
+      "label": "Function",
+      "name": "splitArg",
+      "parent": "",
+      "signature": "function splitArg(arg: string): [string, string]",
+      "description": "Splits a single argument string into two parts based on the first occurrence of ' | '. If the separator is not found, it returns the original string as the first part and an empty string as the second.",
+      "params": {
+        "arg": "The argument string to split."
+      },
+      "returns": "A tuple containing the first part and the second part of the argument.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#toRegex",
+      "label": "Function",
+      "name": "toRegex",
+      "parent": "",
+      "signature": "function toRegex(pattern: string): RegExp",
+      "description": "Converts a raw pattern string into a JavaScript RegExp object. It attempts to create a case-insensitive regex; if that fails, it escapes special regex characters in the pattern before creating the regex.",
+      "params": {
+        "pattern": "The pattern string."
+      },
+      "returns": "A RegExp object.",
+      "raises": [],
+      "side_effects": "",
+      "calls": [],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#readText",
+      "label": "Function",
+      "name": "readText",
+      "parent": "",
+      "signature": "async function readText(uri: vscode.Uri): Promise<string | null>",
+      "description": "Reads the text content from a given URI. It first checks for an open editor document; if none is found, it reads the file from disk, respecting MAX_SEARCH_FILE_BYTES and checking for binary signatures. Returns null if the file is too large or binary.",
+      "params": {
+        "uri": "The URI of the file to read."
+      },
+      "returns": "The file content as a string, or null if reading fails due to size or binary content.",
+      "raises": [],
+      "side_effects": "Reads file system state and potentially reads open editor content.",
+      "calls": [
+        "vscode.workspace.textDocuments.find"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#smartSearch",
+      "label": "Function",
+      "name": "smartSearch",
+      "parent": "",
+      "signature": "async function smartSearch(call: ToolCall): Promise<ToolResult>",
+      "description": "Searches for a pattern across file names and contents within a specified folder (or the entire workspace). It uses regex matching, respects file size limits, and limits the number of results returned to MAX_SEARCH_RESULTS.",
+      "params": {
+        "call": "The ToolCall object containing the search pattern and optional folder."
+      },
+      "returns": "A ToolResult object detailing the search findings.",
+      "raises": [
+        "Error if no pattern is given"
+      ],
+      "side_effects": "Reads file system state by finding and reading files.",
+      "calls": [
+        "resolveInWorkspace",
+        "readText",
+        "vscode.workspace.findFiles"
+      ],
+      "docstring_drift": ""
+    },
+    {
+      "id": "/src/tools.ts#grepFile",
+      "label": "Function",
+      "name": "grepFile",
+      "parent": "",
+      "signature": "async function grepFile(call: ToolCall): Promise<ToolResult>",
+      "description": "Performs a targeted pattern search within a single specified file. It returns all lines matching the pattern, along with one line of context before and after the match, up to MAX_SEARCH_RESULTS.",
+      "params": {
+        "call": "The ToolCall object specifying the file and the pattern."
+      },
+      "returns": "A ToolResult object detailing the grep findings.",
+      "raises": [
+        "Error if pattern is missing",
+        "Error if file is binary or too large"
+      ],
+      "side_effects": "Reads the content of a single file from the file system.",
+      "calls": [
+        "resolveInWorkspace",
+        "readText"
+      ],
+      "docstring_drift": ""
+    }
+  ]
+}
