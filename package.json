@@ -2,7 +2,7 @@
   "name": "jarvis-vscode",
   "displayName": "Jarvis",
   "description": "Chat with your Jarvis Brain Server from VS Code.",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "publisher": "tugapse",
   "license": "MIT",
   "repository": {
@@ -176,7 +176,11 @@
         },
         "jarvis.chatEngine": {
           "type": "string",
-          "enum": ["auto", "agents", "local"],
+          "enum": [
+            "auto",
+            "agents",
+            "local"
+          ],
           "enumDescriptions": [
             "The server's chat agent when it can be used (paired, server API level 5+, the server can open the workspace folder, no images); otherwise the extension's own read-only tools.",
             "Always the server's chat agent (errors instead of falling back).",

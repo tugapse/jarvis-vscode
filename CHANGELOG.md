@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [v0.10.0] - 2026-12-13
 
 ### Features
 - feat: Works with a Brain Server that keeps several models loaded (ai API level 12): the status bar tooltip and the model picker list every loaded model and the server's limit, and picking any loaded model (not only the one used last) starts without the cold-start wait
